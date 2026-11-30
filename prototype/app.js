@@ -1,6 +1,7 @@
 /*
- * Static prototype interactions: screen switching and library tabs.
- * All icon paths are the Material icons bundled with the Compose desktop app
+ * Static prototype interactions: screen switching, library tabs, mobile layout
+ * preview, mini player, blocked tags and search sheet.
+ * All icon paths are the Material icons bundled with the Compose app
  * (24x24 viewBox, filled paths).
  */
 
@@ -27,70 +28,104 @@ const ICONS = {
   clock: "M11.99 2 C6.47 2 2 6.48 2 12 s4.47 10 9.99 10 C17.52 22 22 17.52 22 12 S17.52 2 11.99 2 Z M12 20 c-4.42 0 -8 -3.58 -8 -8 s3.58 -8 8 -8 s8 3.58 8 8 s-3.58 8 -8 8 Z M11.78 7 h-0.06 c-0.4 0 -0.72 0.32 -0.72 0.72 v4.72 c0 0.35 0.18 0.68 0.49 0.86 l4.15 2.49 c0.34 0.2 0.78 0.1 0.98 -0.24 c0.21 -0.34 0.1 -0.79 -0.25 -0.99 l-3.87 -2.3 L12.5 7.72 c0 -0.4 -0.32 -0.72 -0.72 -0.72 Z",
   hosts: "M8 18 c0.55 0 1 -0.45 1 -1 L9 7 c0 -0.55 -0.45 -1 -1 -1 s-1 0.45 -1 1 v10 c0 0.55 0.45 1 1 1 Z M12 22 c0.55 0 1 -0.45 1 -1 L13 3 c0 -0.55 -0.45 -1 -1 -1 s-1 0.45 -1 1 v18 c0 0.55 0.45 1 1 1 Z M4 14 c0.55 0 1 -0.45 1 -1 v-2 c0 -0.55 -0.45 -1 -1 -1 s-1 0.45 -1 1 v2 c0 0.55 0.45 1 1 1 Z M16 18 c0.55 0 1 -0.45 1 -1 L17 7 c0 -0.55 -0.45 -1 -1 -1 s-1 0.45 -1 1 v10 c0 0.55 0.45 1 1 1 Z M19 11 v2 c0 0.55 0.45 1 1 1 s1 -0.45 1 -1 v-2 c0 -0.55 -0.45 -1 -1 -1 s-1 0.45 -1 1 Z",
   chevron: "M7 10 l5 5 l5 -5 Z",
+  play: "M8 5 v14 l11 -7 Z",
+  pause: "M6 19 h4 V5 H6 v14 Z M14 5 v14 h4 V5 h-4 Z",
+  skipNext: "M6 18 l8.5 -6 L6 6 v12 Z M16 6 v12 h2 V6 h-2 Z",
+  smartphone: "M17 1.01 L7 1 c-1.1 0 -2 0.9 -2 2 v18 c0 1.1 0.9 2 2 2 h10 c1.1 0 2 -0.9 2 -2 V3 c0 -1.1 -0.9 -1.99 -2 -1.99 Z M17 19 H7 V5 h10 v14 Z",
+  desktop: "M20 18 c1.1 0 1.99 -0.9 1.99 -2 L22 6 c0 -1.1 -0.9 -2 -2 -2 H4 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 H0 v2 h24 v-2 h-4 Z M4 6 h16 v10 H4 V6 Z",
 };
 
 const FEED = [
   {
+    id: "feed-1",
     title: "[F4M] Big Sis Lets You In Her Tent [Fdom] [Incest] [Cuddling] [Kissing] [Sleepy] [Slippery Slope] [Comfort] [ASMR] [Whispering] [Cock Kissing] [Blowjob] [Deepthroat] [Good Boys] [Cum Swallowing] [Cowgirl] [Doggy] [Mutual Orgasm] [Hold The Moan] [Creampie] [Virgin Listener] [Camping] [Cuddles]",
     meta: "Ivy_WildeVA · 5y ago · 24.6k",
+    durationSec: 1120,
   },
   {
+    id: "feed-2",
     title: "[F4M] The Taken Girl in the Next Dorm Room Over [Cuckold] [Brat] to [Cockslut] [Mindbreak] [College] [Screaming Orgasms] [Let’s Make a Bet] [Blowjob] [Facefuck] [Rough Sex] [DoggyStyle] [Virgin Analpie] [Spanking] [Big Cock Worship] [Cheating on Her Boyfriend] [Daddy] [Humiliation] [Creampie]",
     meta: "beegeewanders · 4y ago · 22.0k",
+    durationSec: 945,
   },
   {
+    id: "feed-3",
     title: "[F4M] Your Best Friend Finds Out You're Submissive [FDom][Friends to Lovers][Making You Be Nice to Yourself][Encouragement][Pet Names][Call Me Mistress][Cunnilingus][Pushing You Against the Wall][Groping You][Missionary][Topping from the Bottom][Don't You Dare Pull Out][Cum Inside]",
     meta: "LookingForMyBlueSky · 5y ago · 17.0k",
+    durationSec: 840,
   },
   {
+    id: "feed-4",
     title: "[FFFFFFFFFFFFFF4M] The Yearbook [Pick Your Uni Type] [CYOA] [18+] [College] [Fdom] [Fsub] [MommyDom] [Tomboy] [Goth] [Bimbo] [Petplay] [Blackmail] [Yandere] [Bilingual] [Rape] [Good Boy] [Rough Sex] [Cowgirl] [Amazon] [Free-Use] [Handjob] [Blowjobs] [Doggy] [Anal] [Breeding] [Creampie]",
     meta: "Audio_Allure · 3y ago · 15.9k",
+    durationSec: 1620,
   },
   {
+    id: "feed-5",
     title: "[FF4M][Script Fill] Quarantined with Your Gay Roommate and Her Bi Girlfriend [Threesome][Experimenting][First Cock][Tomboy][Slutty][Some Real Dirty Talk][Swearing][Cuckquean][Rough Sex][Some F/F][caught in the act][deepthroat][doggy girl][oral][spanking][virgin][wet sounds][cream][creampie] [Aftercare]",
     meta: "beegeewanders · 5y ago · 14.7k",
+    durationSec: 1290,
   },
   {
+    id: "feed-6",
     title: "[F4M] Dude, Did You Seriously Get A Boner From Me Sitting On Your Lap? [Fsub] [Shortstack Girl] [Tomboy] [Friends to Lovers] [Size Difference] [Thigh Highs] [FLAT IS JUSTICE] [Mind Break] [Neck Kissing] [Lapsitting] [Thigh Job] [Carryfucking] [Pronebone] [Don't Pull Out] [Squirting On You]",
     meta: "alekiser · 2y ago · 14.3k",
+    durationSec: 780,
   },
   {
+    id: "feed-7",
     title: "[FFF4M] You're the Only Boy at the Sleepover... [Script Fill] [18+] [Friends to Lovers] [FDom] [FSub] [Virgin] [Teaching the Virgin] [Blowjob] [Cowgirl] [Group Sex] [Kissing] [Wet Pussy] [Fingering] [Creampie] [LOTS of Orgasms] featuring u/LookingForMyBlueSky and u/Xinley!!!",
     meta: "cyclosporineA · 6y ago · 13.8k",
+    durationSec: 1410,
   },
 ];
 
 const BUBBLESY = {
+  id: "lib-bubblesy",
   title: "[FF4M]Waking Up In a🎪🤹‍♂️🔥 CATGIRL Hospital💦[Script Fill][MEOW-Gasms][Doctor and Nurse][Threesome][Big Cock][Fighting]over[First Human] [Pheromones][Catgirls][Purrs][Furry][Monstergirls][Scent Kink][PIVs][Double Blowjob][Cock Cleaning][Tails and Ears]are[Sensitive]❤️‍🔥Lurkydip",
   meta: "BubblesyPressure · 2mo ago · 904",
   downloaded: true,
+  saved: true,
+  durationSec: 980,
 };
 
 const HISTORY = [
   {
+    id: "hist-1",
     title: "[F4M] Your Sister's Goth Bestie Sneaks Into Your Bed And Jacks You Off Because You're Too Cute Not To [Script Fill] [Soft FDom] [Unreachable Crush To Fuckbuddies] [Reacharound Handjob] [Milking My Little Bunny] [Hand-Pumping You To Our Fantasies] [Squeezing You Dry] [Tasting Your Spunk]",
     meta: "CocoKymmieVA · 12mo ago · 862",
+    durationSec: 710,
   },
   BUBBLESY,
   {
+    id: "hist-3",
     title: "[F4M] 😺😺🫶💋 Corrupted by Your Hot, MILF, Bad Auntie [Script Fill] [Older Woman x Younger Man] [MILF] [Incest] [Aunt x Nephew] [Huge Tits] [Thick Thighs] [Fat Ass] [Mature Pussy] [Rough Sex] [Blowjob] [Cock Worship] [Throatfuck] [No Condoms] [Mating Press] [DoggyStyle] [Creampie] [Corruption] [Aftercare] [Breeding]",
     meta: "lealealea305 · 6mo ago · 956",
+    durationSec: 1050,
   },
   {
+    id: "hist-4",
     title: "[F4M] Your Catgirl Girlfriend Really, Really Misses You [Script Fill] [GFE] [Neko] [Catgirl] [In Heat] [Slopry] [Blowjob] [Deepthroat] [Doggy Style] [tail pulls you closer] [dripping wet] [Passionate sex] [grab my hips] [go deeper] [Babe] [\"Master\"] [Mutual Orgasm] [Creampie] [Dayz purrs][Meow-gasm]",
     meta: "Daisy4y4D4y · 4mo ago · 1.2k",
+    durationSec: 890,
   },
   {
+    id: "hist-5",
     title: "[F4M] Your Sister's Goth Bestie Sneaks Into Your Bed And Jacks You Off Because You're Too Cute Not To. 🖤 [Soft FDom] [Unreachable Crush To Fuckbuddies] [Reacharound Handjob] [Milking My Little Bunny] [Hand-Pumping You To Our Fantasies] [Squeezing You Dry] [Tasting Your Spunk] [Script Fill] [Rain] [Comfort]",
     meta: "nyaughtywooww · 7mo ago · 1.3k",
+    durationSec: 760,
   },
   {
+    id: "hist-6",
     title: "[F4M] Your Sister's Goth Bestie Sneaks Into Your Bed And Jacks You Off Because You're Too Cute Not To 🖤 [Script Fill] [Soft FDom] [Unreachable Crush To Fuckbuddies] [Reacharound Handjob] [Milking My Little Bunny] [Hand-Pumping You To Our Fantasies] [Squeezing You Dry] [Tasting Your Spunk] [Rain]",
     meta: "LeyLeyVA · 1y ago · 3.0k",
+    durationSec: 820,
   },
   {
+    id: "hist-7",
     title: "[M4F] Just a little bit of breeding should be fine, right? [Catboy] [BFE] [Cosy] [Gentle] [Playful] [Breeding] for the [First time] [Creampie] [Wet sounds] [Distraction] [Needy] [Please] [Meows] [Purring] [Petting] [Kisses]",
     meta: "Lustful_Crunch · 5y ago · 2.9k",
+    durationSec: 640,
   },
 ];
 
@@ -139,23 +174,101 @@ function iconMarkup(name, extraClass = "") {
 }
 
 function setIcon(container, name) {
-  const icon = container.querySelector(".icon");
+  const icon = container?.querySelector(".icon");
   if (icon) icon.outerHTML = iconMarkup(name);
+}
+
+function formatTime(totalSec) {
+  const sec = Math.max(0, Math.floor(totalSec));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${mins}:${String(rem).padStart(2, "0")}`;
+}
+
+function trackAuthor(post) {
+  return post.meta.split(" · ")[0];
+}
+
+/* ---------- Viewport / Mobile UI mode ---------- */
+
+const appShell = document.getElementById("app-shell");
+const previewToolbar = document.getElementById("preview-toolbar");
+const downloadPathText = document.getElementById("download-path-text");
+const mobileMedia = window.matchMedia("(max-width: 719px)");
+
+const initialMode = new URLSearchParams(window.location.search).get("mode");
+let previewMode = initialMode === "mobile" ? "mobile" : "desktop";
+
+function syncViewportMode() {
+  const isNarrow = mobileMedia.matches;
+  const mobilePreview = !isNarrow && previewMode === "mobile";
+  const isMobile = isNarrow || mobilePreview;
+
+  document.body.classList.toggle("is-mobile", isMobile);
+  document.body.classList.toggle("is-mobile-preview", mobilePreview);
+  previewToolbar.hidden = !mobilePreview;
+
+  if (downloadPathText) {
+    downloadPathText.textContent = isMobile
+      ? "App storage (Music/Dawngasm)"
+      : "/home/dawn/Music/Dawngasm";
+  }
+}
+
+syncViewportMode();
+mobileMedia.addEventListener("change", syncViewportMode);
+
+document.getElementById("enter-mobile-preview").addEventListener("click", () => {
+  previewMode = "mobile";
+  syncViewportMode();
+});
+
+document.getElementById("exit-mobile-preview").addEventListener("click", () => {
+  previewMode = "desktop";
+  syncViewportMode();
+});
+
+/* ---------- Track cards ---------- */
+
+function formatTitleMarkup(title) {
+  let leadSeen = false;
+  return title
+    .split(/(\[[^\]]+\])/g)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.startsWith("[") && part.endsWith("]")) {
+        const isLead = !leadSeen && /^\[[^\]]*4[^\]]*\]$/i.test(part);
+        if (isLead) {
+          leadSeen = true;
+          return `<span class="tag-token tag-token--lead">${esc(part)}</span>`;
+        }
+        return `<span class="tag-token">${esc(part)}</span>`;
+      }
+      return esc(part);
+    })
+    .join("");
+}
+
+function formatMetaMarkup(meta) {
+  const [author, ...rest] = String(meta).split(" · ");
+  if (!rest.length) return esc(author);
+  return `<span class="post__author">${esc(author)}</span><span class="post__stats"> · ${esc(rest.join(" · "))}</span>`;
 }
 
 function postMarkup(post, showSave) {
   const saved = post.saved === true;
   const downloaded = post.downloaded === true;
+  const playing = typeof playerState !== "undefined" && playerState.track?.id === post.id;
   const saveButton = showSave
     ? `<button class="icon-button icon-button--save${saved ? " is-saved" : ""}" type="button"
          aria-pressed="${saved}" aria-label="${saved ? "Unsave" : "Save"} track" title="${saved ? "Unsave" : "Save"}">
          ${iconMarkup(saved ? "heartFilled" : "heart")}
        </button>`
     : "";
-  return `<article class="post">
+  return `<article class="post${playing ? " is-playing" : ""}" data-track-id="${esc(post.id)}">
     <div class="post__body">
-      <h2 class="post__title">${esc(post.title)}</h2>
-      <p class="post__meta">${esc(post.meta)}</p>
+      <h2 class="post__title">${formatTitleMarkup(post.title)}</h2>
+      <p class="post__meta">${formatMetaMarkup(post.meta)}</p>
     </div>
     <div class="post__actions${showSave ? "" : " post__actions--single"}">
       ${saveButton}
@@ -172,30 +285,239 @@ function renderList(list, posts, showSave) {
   list.innerHTML = posts.map((post) => postMarkup(post, showSave)).join("");
 }
 
-function bindToggles(list) {
+function syncCardSaveButton(track) {
+  document.querySelectorAll(`.post[data-track-id="${CSS.escape(track.id)}"] .icon-button--save`).forEach((btn) => {
+    const saved = track.saved === true;
+    btn.setAttribute("aria-pressed", String(saved));
+    btn.classList.toggle("is-saved", saved);
+    btn.setAttribute("aria-label", saved ? "Unsave track" : "Save track");
+    btn.title = saved ? "Unsave" : "Save";
+    setIcon(btn, saved ? "heartFilled" : "heart");
+  });
+}
+
+function bindListInteractions(list, getPosts) {
+  let pressTimer = null;
+  let longPressed = false;
+
+  list.addEventListener("pointerdown", (event) => {
+    const card = event.target.closest(".post");
+    if (!card || event.target.closest(".icon-button")) return;
+    longPressed = false;
+    pressTimer = window.setTimeout(() => {
+      longPressed = true;
+      card.classList.toggle("is-expanded");
+    }, 450);
+  });
+
+  const cancelPress = () => {
+    if (pressTimer) {
+      window.clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+  };
+
+  list.addEventListener("pointerup", cancelPress);
+  list.addEventListener("pointercancel", cancelPress);
+  list.addEventListener("pointermove", cancelPress);
+
   list.addEventListener("click", (event) => {
     const saveButton = event.target.closest(".icon-button--save");
     if (saveButton) {
-      const saved = saveButton.getAttribute("aria-pressed") === "true";
-      saveButton.setAttribute("aria-pressed", String(!saved));
-      saveButton.classList.toggle("is-saved", !saved);
-      saveButton.setAttribute("aria-label", saved ? "Save track" : "Unsave track");
-      saveButton.title = saved ? "Save" : "Unsave";
-      setIcon(saveButton, saved ? "heart" : "heartFilled");
+      const card = saveButton.closest(".post");
+      const post = getPosts().find((item) => item.id === card?.dataset.trackId);
+      if (post) {
+        post.saved = !post.saved;
+        syncCardSaveButton(post);
+        if (playerState.track?.id === post.id) renderMiniPlayer();
+      }
       return;
     }
 
     const downloadButton = event.target.closest(".icon-button--download");
     if (downloadButton) {
+      const card = downloadButton.closest(".post");
+      const post = getPosts().find((item) => item.id === card?.dataset.trackId);
       const downloaded = downloadButton.getAttribute("aria-pressed") === "true";
+      if (post) post.downloaded = !downloaded;
       downloadButton.setAttribute("aria-pressed", String(!downloaded));
       downloadButton.classList.toggle("is-downloaded", !downloaded);
       downloadButton.setAttribute("aria-label", downloaded ? "Download track" : "Downloaded");
       downloadButton.title = downloaded ? "Download" : "Downloaded";
       setIcon(downloadButton, downloaded ? "download" : "downloadDone");
+      return;
     }
+
+    if (longPressed) {
+      longPressed = false;
+      return;
+    }
+
+    const card = event.target.closest(".post");
+    if (!card) return;
+    const posts = getPosts();
+    const index = posts.findIndex((item) => item.id === card.dataset.trackId);
+    if (index >= 0) playTrackAt(posts, index);
   });
 }
+
+/* ---------- Mini Player ---------- */
+
+const miniPlayerEl = document.getElementById("mini-player");
+const miniPlayerTitle = document.getElementById("mini-player-title");
+const miniPlayerSubtitle = document.getElementById("mini-player-subtitle");
+const miniPlayerToggle = document.getElementById("mini-player-toggle");
+const miniPlayerSave = document.getElementById("mini-player-save");
+const miniPlayerPlay = document.getElementById("mini-player-play");
+const miniPlayerArc = document.getElementById("mini-player-arc");
+const miniPlayerNext = document.getElementById("mini-player-next");
+const miniPlayerExpanded = document.getElementById("mini-player-expanded");
+const miniPlayerSlider = document.getElementById("mini-player-slider");
+const miniPlayerPos = document.getElementById("mini-player-pos");
+const miniPlayerDur = document.getElementById("mini-player-dur");
+const miniPlayerDismiss = document.getElementById("mini-player-dismiss");
+
+const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * 21;
+
+const playerState = {
+  list: FEED,
+  index: -1,
+  track: null,
+  playing: false,
+  expanded: false,
+  positionSec: 0,
+  durationSec: 180,
+  timerId: null,
+};
+
+function stopPlaybackTimer() {
+  if (playerState.timerId !== null) {
+    window.clearInterval(playerState.timerId);
+    playerState.timerId = null;
+  }
+}
+
+function startPlaybackTimer() {
+  stopPlaybackTimer();
+  playerState.timerId = window.setInterval(() => {
+    if (!playerState.playing || !playerState.track) return;
+    playerState.positionSec += 1;
+    if (playerState.positionSec >= playerState.durationSec) {
+      playTrackAt(playerState.list, (playerState.index + 1) % playerState.list.length);
+      return;
+    }
+    renderMiniPlayerProgress();
+  }, 1000);
+}
+
+function renderMiniPlayerProgress() {
+  if (!playerState.track) return;
+  const fraction = playerState.durationSec > 0
+    ? Math.min(1, Math.max(0, playerState.positionSec / playerState.durationSec))
+    : 0;
+  miniPlayerArc.style.strokeDashoffset = String(PROGRESS_CIRCUMFERENCE * (1 - fraction));
+  miniPlayerSlider.value = String(Math.round(fraction * 1000));
+  miniPlayerPos.textContent = formatTime(playerState.positionSec);
+  miniPlayerDur.textContent = formatTime(playerState.durationSec);
+
+  const author = trackAuthor(playerState.track);
+  miniPlayerSubtitle.textContent = playerState.expanded
+    ? author
+    : `${author} · ${formatTime(playerState.positionSec)} / ${formatTime(playerState.durationSec)}`;
+}
+
+function syncPlayingCards() {
+  const currentId = playerState.track?.id ?? null;
+  document.querySelectorAll(".post").forEach((card) => {
+    card.classList.toggle("is-playing", currentId !== null && card.dataset.trackId === currentId);
+  });
+}
+
+function renderMiniPlayer() {
+  const track = playerState.track;
+  const visible = track !== null;
+
+  syncPlayingCards();
+  miniPlayerEl.hidden = !visible;
+  appShell.classList.toggle("has-player", visible);
+  appShell.classList.toggle("is-player-expanded", visible && playerState.expanded);
+
+  if (!visible) return;
+
+  miniPlayerEl.classList.toggle("is-expanded", playerState.expanded);
+  miniPlayerExpanded.hidden = !playerState.expanded;
+  miniPlayerToggle.setAttribute("aria-expanded", String(playerState.expanded));
+  miniPlayerToggle.setAttribute("aria-label", playerState.expanded ? "Retract player" : "Expand player");
+
+  miniPlayerTitle.textContent = track.title;
+
+  const saved = track.saved === true;
+  miniPlayerSave.classList.toggle("is-saved", saved);
+  miniPlayerSave.setAttribute("aria-pressed", String(saved));
+  miniPlayerSave.setAttribute("aria-label", saved ? "Unsave track" : "Save track");
+  setIcon(miniPlayerSave, saved ? "heartFilled" : "heart");
+
+  miniPlayerPlay.setAttribute("aria-label", playerState.playing ? "Pause" : "Play");
+  setIcon(miniPlayerPlay.querySelector(".mp-btn__inner"), playerState.playing ? "pause" : "play");
+
+  renderMiniPlayerProgress();
+}
+
+function playTrackAt(list, index) {
+  if (!list.length) return;
+  const safeIndex = ((index % list.length) + list.length) % list.length;
+  const track = list[safeIndex];
+  playerState.list = list;
+  playerState.index = safeIndex;
+  playerState.track = track;
+  playerState.durationSec = track.durationSec || 180;
+  playerState.positionSec = 42;
+  playerState.playing = true;
+  startPlaybackTimer();
+  renderMiniPlayer();
+}
+
+function dismissPlayer() {
+  stopPlaybackTimer();
+  playerState.track = null;
+  playerState.playing = false;
+  playerState.expanded = false;
+  renderMiniPlayer();
+}
+
+miniPlayerToggle.addEventListener("click", () => {
+  if (!playerState.track) return;
+  playerState.expanded = !playerState.expanded;
+  renderMiniPlayer();
+});
+
+miniPlayerPlay.addEventListener("click", () => {
+  if (!playerState.track) return;
+  playerState.playing = !playerState.playing;
+  if (playerState.playing) startPlaybackTimer();
+  else stopPlaybackTimer();
+  renderMiniPlayer();
+});
+
+miniPlayerSave.addEventListener("click", () => {
+  if (!playerState.track) return;
+  playerState.track.saved = !playerState.track.saved;
+  syncCardSaveButton(playerState.track);
+  renderMiniPlayer();
+});
+
+miniPlayerNext.addEventListener("click", () => {
+  if (!playerState.list.length) return;
+  playTrackAt(playerState.list, playerState.index + 1);
+});
+
+miniPlayerSlider.addEventListener("input", () => {
+  if (!playerState.track) return;
+  playerState.positionSec = Math.round((Number(miniPlayerSlider.value) / 1000) * playerState.durationSec);
+  renderMiniPlayerProgress();
+});
+
+miniPlayerDismiss.addEventListener("click", dismissPlayer);
 
 /* ---------- Navigation ---------- */
 
@@ -259,23 +581,53 @@ function renderLibrary() {
   libraryList.scrollTop = 0;
 }
 
+/* ---------- Settings: blocked tags ---------- */
+
+const blockedTagsEl = document.getElementById("blocked-tags");
+const blockedTagInput = document.getElementById("blocked-tag-input");
+
+function renderBlockedTags() {
+  blockedTagsEl.innerHTML = BLOCKED_TAGS.map(
+    (tag) => `<button class="chip" type="button" data-tag="${esc(tag)}" aria-label="Remove tag ${esc(tag)}">
+        ${esc(tag)}
+        <span aria-hidden="true">${iconMarkup("close")}</span>
+      </button>`,
+  ).join("");
+}
+
+blockedTagsEl.addEventListener("click", (event) => {
+  const chip = event.target.closest(".chip");
+  if (!chip) return;
+  const idx = BLOCKED_TAGS.indexOf(chip.dataset.tag);
+  if (idx >= 0) {
+    BLOCKED_TAGS.splice(idx, 1);
+    renderBlockedTags();
+  }
+});
+
+blockedTagInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  const normalized = normalizeTag(blockedTagInput.value);
+  if (normalized && !BLOCKED_TAGS.includes(normalized)) {
+    BLOCKED_TAGS.push(normalized);
+    renderBlockedTags();
+  }
+  blockedTagInput.value = "";
+});
+
 /* ---------- Boot ---------- */
 
 document.querySelectorAll("[data-icon]").forEach((placeholder) => {
   placeholder.outerHTML = iconMarkup(placeholder.dataset.icon);
 });
 
-document.getElementById("blocked-tags").innerHTML = BLOCKED_TAGS.map(
-  (tag) => `<button class="chip" type="button" aria-label="Remove tag ${esc(tag)}">
-      ${esc(tag)}
-      <span aria-hidden="true">${iconMarkup("close")}</span>
-    </button>`,
-).join("");
+renderBlockedTags();
 
-renderList(document.getElementById("home-list"), FEED, true);
-bindToggles(document.getElementById("home-list"));
-
-bindToggles(libraryList);
+const homeList = document.getElementById("home-list");
+renderList(homeList, FEED, true);
+bindListInteractions(homeList, () => FEED);
+bindListInteractions(libraryList, () => LIBRARY_DATA[activeLibraryTab]);
 
 railItems.forEach((item) => {
   item.addEventListener("click", () => showScreen(item.dataset.nav));
@@ -417,13 +769,14 @@ function openMenu(dropdown, options, current, onSelect) {
   menuOwner = dropdown;
 
   const rect = dropdown.getBoundingClientRect();
-  const width = Math.max(rect.width, 200);
+  const bounds = appShell.getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width, 180), bounds.width - 16);
   menuEl.style.width = `${width}px`;
-  menuEl.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  menuEl.style.left = `${Math.max(bounds.left + 8, Math.min(rect.left, bounds.right - width - 8))}px`;
   const height = menuEl.offsetHeight;
   let top = rect.bottom + 6;
-  if (top + height > window.innerHeight - 8) {
-    top = Math.max(8, rect.top - height - 6);
+  if (top + height > bounds.bottom - 8) {
+    top = Math.max(bounds.top + 8, rect.top - height - 6);
   }
   menuEl.style.top = `${top}px`;
 
@@ -547,7 +900,7 @@ document.querySelectorAll("[data-tag-field]").forEach((field) => {
   });
 });
 
-suggestionsEl.addEventListener("mousedown", (event) => {
+suggestionsEl.addEventListener("pointerdown", (event) => {
   const button = event.target.closest(".suggestion");
   if (!button || !activeTagField) return;
   event.preventDefault();
