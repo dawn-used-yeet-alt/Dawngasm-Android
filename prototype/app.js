@@ -78,6 +78,126 @@ const FEED = [
     meta: "cyclosporineA · 6y ago · 13.8k",
     durationSec: 1410,
   },
+  {
+    id: "feed-8",
+    title: "[F4M] Midnight Lantern Harbor [Driftwood] [Clockwork] [Soft Rain] [Velvet Echo] [Paper Boats] [Late Train]",
+    meta: "velvet_orbit · 3d ago · 1.9k",
+    durationSec: 615,
+  },
+  {
+    id: "feed-9",
+    title: "[M4F] Neon Espresso Machine Behind the Arcade [Static Hum] [Rainstorm] [Coin Slot] [Warm Static] [Midnight Shift]",
+    meta: "cobalt_ferry · 5d ago · 842",
+    durationSec: 530,
+  },
+  {
+    id: "feed-10",
+    title: "[F4A] Tangerine Umbrella Under the Overpass [Echoing Steps] [Distant Siren] [Cardboard Radio] [Quiet Laugh]",
+    meta: "northbound_tape · 1w ago · 3.4k",
+    durationSec: 720,
+  },
+  {
+    id: "feed-11",
+    title: "[FF4M] Two Copper Kettles Whistle on a Foggy Balcony [Glass Windchime] [Saffron Steam] [Wool Blanket] [Slow Waltz] [Blue Tea] [Soft Murmur]",
+    meta: "amber_static · 2w ago · 5.1k",
+    durationSec: 1040,
+  },
+  {
+    id: "feed-12",
+    title: "[F4M] Cassette Tape Found Inside an Old Guitar Case [Hiss] [Capo Click] [Detuned Strings] [Porch Lights]",
+    meta: "quartz_meadow · 3w ago · 760",
+    durationSec: 495,
+  },
+  {
+    id: "feed-13",
+    title: "[F4M] Paper Cranes Along the Window Sill [Breeze] [Graphite Sketch] [Dry Leaves] [Subway Rumble] [Evening Bell] [Warm Light]",
+    meta: "static_willow · 1mo ago · 2.7k",
+    durationSec: 880,
+  },
+  {
+    id: "feed-14",
+    title: "[M4A] Marble Staircase at Three in the Morning [Footsteps] [Fountain] [Keyring] [Distant Choir] [Silver Coin]",
+    meta: "pixel_orchard · 1mo ago · 1.1k",
+    durationSec: 670,
+  },
+  {
+    id: "feed-15",
+    title: "[F4M] Shortwave Radio Static Over Snowed Pines [Morse Tone] [Cedar Smoke] [Thermos Lid] [Woolen Mittens] [Horizon]",
+    meta: "harbor_glass · 2mo ago · 4.2k",
+    durationSec: 1180,
+  },
+  {
+    id: "feed-16",
+    title: "[FF4F] Velvet Curtain Behind the Greenhouse [Fern Mist] [Watering Can] [Glass Roof] [Hummingbird] [Dusk]",
+    meta: "linen_beacon · 2mo ago · 980",
+    durationSec: 590,
+  },
+  {
+    id: "feed-17",
+    title: "[F4M] Borrowed Compass on a Sleeper Car [Track Clack] [Ticket Punch] [Coffee Cup] [Tunnel Echo] [Dawn]",
+    meta: "cobalt_ferry · 3mo ago · 6.3k",
+    durationSec: 960,
+  },
+  {
+    id: "feed-18",
+    title: "[F4A] Chalkboard Notes Left After Chemistry Lab [Glass Beaker] [Dry Eraser] [Fluorescent Buzz] [Hallway]",
+    meta: "mica_drift · 4mo ago · 1.5k",
+    durationSec: 455,
+  },
+  {
+    id: "feed-19",
+    title: "[M4F] Typewriter Ribbon Snapped Mid-Sentence [Ink Smudge] [Desk Lamp] [Ceiling Fan] [Rain Gutter] [Cardstock]",
+    meta: "paper_kestrel · 5mo ago · 2.1k",
+    durationSec: 745,
+  },
+  {
+    id: "feed-20",
+    title: "[F4M] Saltwater Taffy and Broken Pier Lights [Gull Cry] [Tide Pool] [Wooden Plank] [Pocket Watch] [Sand]",
+    meta: "velvet_orbit · 6mo ago · 3.8k",
+    durationSec: 810,
+  },
+  {
+    id: "feed-21",
+    title: "[FFF4M] Three Keys on a Brass Ring in the Attic [Dust Motes] [Cedar Trunk] [Vinyl Crackle] [Trapdoor] [Lantern]",
+    meta: "northbound_tape · 7mo ago · 7.9k",
+    durationSec: 1320,
+  },
+  {
+    id: "feed-22",
+    title: "[F4M] Origami Fox Beside the Soldering Iron [Flux Smoke] [Copper Braid] [Bench Fan] [Late Night Build]",
+    meta: "quartz_meadow · 8mo ago · 4.6k",
+    durationSec: 690,
+  },
+  {
+    id: "feed-23",
+    title: "[F4M] Rainwater Collecting in an Inverted Helmet [Thunder Roll] [Canvas Tent] [Bootlace] [Pine Needle] [Ember]",
+    meta: "harbor_glass · 9mo ago · 5.4k",
+    durationSec: 1020,
+  },
+  {
+    id: "feed-24",
+    title: "[M4F] Half-Finished Crossword on a Diner Napkin [Spoon Clink] [Jukebox Hum] [Neon Sign] [Ketchup Bottle]",
+    meta: "pixel_orchard · 10mo ago · 1.3k",
+    durationSec: 540,
+  },
+  {
+    id: "feed-25",
+    title: "[F4A] Lavender Soap and Foggy Bathroom Mirror [Towel Hook] [Drip] [Porcelain Tile] [Quiet Morning]",
+    meta: "linen_beacon · 11mo ago · 2.4k",
+    durationSec: 630,
+  },
+  {
+    id: "feed-26",
+    title: "[F4M] Spare Bicycle Chain Under the Workbench [Grease Rag] [Garage Door] [Streetlamp] [Crickets] [Spokes]",
+    meta: "mica_drift · 1y ago · 8.2k",
+    durationSec: 910,
+  },
+  {
+    id: "feed-27",
+    title: "[FF4M] Polaroid Shaking by the Rooftop Vent [Brick Chimney] [City Glow] [Wind Gust] [Soda Can] [Gravel]",
+    meta: "paper_kestrel · 1y ago · 9.5k",
+    durationSec: 1150,
+  },
 ];
 
 const BUBBLESY = {
@@ -126,6 +246,54 @@ const HISTORY = [
     title: "[M4F] Just a little bit of breeding should be fine, right? [Catboy] [BFE] [Cosy] [Gentle] [Playful] [Breeding] for the [First time] [Creampie] [Wet sounds] [Distraction] [Needy] [Please] [Meows] [Purring] [Petting] [Kisses]",
     meta: "Lustful_Crunch · 5y ago · 2.9k",
     durationSec: 640,
+  },
+  {
+    id: "hist-8",
+    title: "[F4M] Midnight Lantern Harbor [Driftwood] [Clockwork] [Soft Rain] [Velvet Echo] [Paper Boats]",
+    meta: "velvet_orbit · 3d ago · 1.9k",
+    durationSec: 615,
+  },
+  {
+    id: "hist-9",
+    title: "[F4A] Tangerine Umbrella Under the Overpass [Echoing Steps] [Distant Siren] [Cardboard Radio]",
+    meta: "northbound_tape · 1w ago · 3.4k",
+    durationSec: 720,
+  },
+  {
+    id: "hist-10",
+    title: "[FF4M] Two Copper Kettles Whistle on a Foggy Balcony [Glass Windchime] [Saffron Steam] [Blue Tea]",
+    meta: "amber_static · 2w ago · 5.1k",
+    durationSec: 1040,
+  },
+  {
+    id: "hist-11",
+    title: "[F4M] Paper Cranes Along the Window Sill [Breeze] [Graphite Sketch] [Subway Rumble] [Evening Bell]",
+    meta: "static_willow · 1mo ago · 2.7k",
+    durationSec: 880,
+  },
+  {
+    id: "hist-12",
+    title: "[F4M] Shortwave Radio Static Over Snowed Pines [Morse Tone] [Cedar Smoke] [Horizon]",
+    meta: "harbor_glass · 2mo ago · 4.2k",
+    durationSec: 1180,
+  },
+  {
+    id: "hist-13",
+    title: "[F4M] Borrowed Compass on a Sleeper Car [Track Clack] [Ticket Punch] [Tunnel Echo] [Dawn]",
+    meta: "cobalt_ferry · 3mo ago · 6.3k",
+    durationSec: 960,
+  },
+  {
+    id: "hist-14",
+    title: "[F4M] Origami Fox Beside the Soldering Iron [Flux Smoke] [Copper Braid] [Bench Fan]",
+    meta: "quartz_meadow · 8mo ago · 4.6k",
+    durationSec: 690,
+  },
+  {
+    id: "hist-15",
+    title: "[FF4M] Polaroid Shaking by the Rooftop Vent [Brick Chimney] [City Glow] [Wind Gust] [Gravel]",
+    meta: "paper_kestrel · 1y ago · 9.5k",
+    durationSec: 1150,
   },
 ];
 
@@ -576,9 +744,15 @@ function selectLibraryTab(tab) {
   renderLibrary();
 }
 
+function syncListTopbar(list) {
+  const topbar = list.closest(".screen")?.querySelector(".topbar");
+  if (topbar) topbar.classList.toggle("is-scrolled", list.scrollTop > 2);
+}
+
 function renderLibrary() {
   renderList(libraryList, LIBRARY_DATA[activeLibraryTab], false);
   libraryList.scrollTop = 0;
+  syncListTopbar(libraryList);
 }
 
 /* ---------- Settings: blocked tags ---------- */
@@ -628,6 +802,9 @@ const homeList = document.getElementById("home-list");
 renderList(homeList, FEED, true);
 bindListInteractions(homeList, () => FEED);
 bindListInteractions(libraryList, () => LIBRARY_DATA[activeLibraryTab]);
+
+homeList.addEventListener("scroll", () => syncListTopbar(homeList), { passive: true });
+libraryList.addEventListener("scroll", () => syncListTopbar(libraryList), { passive: true });
 
 railItems.forEach((item) => {
   item.addEventListener("click", () => showScreen(item.dataset.nav));

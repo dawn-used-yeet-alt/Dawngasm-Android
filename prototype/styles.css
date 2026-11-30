@@ -191,6 +191,7 @@ input:focus-visible {
 }
 
 .screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -213,8 +214,17 @@ input:focus-visible {
 }
 
 .topbar {
-  flex: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10;
   padding: 12px 16px 0;
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
 }
 
 /* ---------- Home search ---------- */
@@ -226,18 +236,31 @@ input:focus-visible {
   width: 100%;
   height: 52px;
   padding: 0 8px 0 20px;
-  border: 1px solid rgba(91, 155, 255, 0.22);
+  border: 1px solid rgba(116, 165, 255, 0.24);
   border-radius: 26px;
-  background: var(--surface-container-high);
+  background: rgba(17, 25, 44, 0.82);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 230, 255, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.3);
   color: var(--on-surface-variant);
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
+}
+
+.topbar.is-scrolled .searchbar {
+  border-color: rgba(130, 175, 255, 0.34);
+  background: rgba(17, 25, 44, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 230, 255, 0.16),
+    0 10px 28px rgba(0, 0, 0, 0.54);
 }
 
 .searchbar:hover {
   border-color: var(--border-hover);
-  background: #1c2842;
+  background: rgba(28, 40, 66, 0.92);
 }
 
 .searchbar > .icon {
@@ -291,10 +314,18 @@ input:focus-visible {
   flex-direction: column;
   gap: var(--card-connected-gap);
   min-height: 0;
-  padding: 8px 16px calc(24px + var(--player-inset, 0px));
+  padding: 72px 15px calc(24px + var(--player-inset, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 38px, #000 58px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, transparent 38px, #000 58px, #000 100%);
+}
+
+#library-list {
+  padding-top: 78px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 40px, #000 62px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, transparent 40px, #000 62px, #000 100%);
 }
 
 .list::-webkit-scrollbar {
@@ -479,10 +510,14 @@ input:focus-visible {
   left: 12px;
   z-index: 25;
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(116, 165, 255, 0.24);
   border-radius: 36px;
-  background: var(--surface-container-high);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: rgba(17, 25, 44, 0.86);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 230, 255, 0.12),
+    0 10px 28px rgba(0, 0, 0, 0.54);
   animation: mini-player-in 240ms cubic-bezier(0.2, 0.9, 0.25, 1);
   transition: border-radius 220ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
@@ -701,9 +736,23 @@ input:focus-visible {
   width: 100%;
   height: 56px;
   padding: 4px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(116, 165, 255, 0.24);
   border-radius: 28px;
-  background: var(--surface-container-high);
+  background: rgba(17, 25, 44, 0.82);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 230, 255, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.3);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.topbar.is-scrolled .pill-tabs {
+  border-color: rgba(130, 175, 255, 0.34);
+  background: rgba(17, 25, 44, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 230, 255, 0.16),
+    0 10px 28px rgba(0, 0, 0, 0.54);
 }
 
 .pill-tabs__indicator {
