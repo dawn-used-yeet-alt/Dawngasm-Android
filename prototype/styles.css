@@ -34,7 +34,7 @@
   --outline-variant: #243352;
 
   --border-subtle: rgba(91, 155, 255, 0.15);
-  --border-hover: rgba(245, 143, 186, 0.34);
+  --border-hover: #ff4fa3;
   --border-input: rgba(91, 155, 255, 0.32);
   --hover-tint: rgba(155, 192, 255, 0.08);
   --active-tint: rgba(155, 192, 255, 0.14);
@@ -337,7 +337,7 @@ input:focus-visible {
   flex: none;
   align-items: flex-start;
   padding: 15px 8px 15px 20px;
-  border: 1px solid var(--border-subtle);
+  border: 2px solid var(--border-subtle);
   border-radius: var(--card-radius-small);
   background: var(--surface-container-low);
   cursor: pointer;
@@ -367,7 +367,7 @@ input:focus-visible {
 }
 
 .post.is-playing {
-  border-color: rgba(245, 143, 186, 0.48);
+  border-color: #ff4fa3;
   background: #141b2e;
 }
 
@@ -1016,7 +1016,7 @@ input:focus-visible {
 }
 
 .text-field:focus-within {
-  border-color: var(--primary);
+  border-color: var(--border-hover);
 }
 
 .text-field input {
@@ -1202,7 +1202,7 @@ input:focus-visible {
 }
 
 .pill-input:focus-within {
-  border-color: var(--primary);
+  border-color: var(--border-hover);
 }
 
 .pill-input .icon {
@@ -1280,7 +1280,7 @@ input:focus-visible {
 }
 
 .tag-field:focus-within {
-  border-color: var(--primary);
+  border-color: var(--border-hover);
 }
 
 .tag-field input {
