@@ -20,6 +20,63 @@
 
   <div class="app-stage">
     <div class="app" id="app-shell">
+      <header class="desktop-topbar" id="desktop-topbar">
+        <div class="desktop-topbar__leading">
+          <div class="desktop-topbar__slot" data-desktop-leading="home">
+            <div class="searchbar" id="desktop-search-row" role="button" tabindex="0" aria-label="Search titles and tags">
+              <span class="icon" data-icon="search"></span>
+              <span class="searchbar__text">Search titles and tags</span>
+              <kbd class="searchbar__shortcut" aria-hidden="true">Ctrl K</kbd>
+              <button class="searchbar__clear" id="desktop-search-row-clear" type="button" aria-label="Clear search" hidden>
+                <span class="icon" data-icon="closeRounded"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="desktop-topbar__slot" data-desktop-leading="library" hidden>
+            <div class="pill-tabs" role="tablist" aria-label="Library sections">
+              <span class="pill-tabs__indicator" aria-hidden="true"></span>
+              <button class="pill-tab" type="button" role="tab" data-tab="history" aria-selected="true">
+                <span class="icon" data-icon="history"></span>
+                History
+              </button>
+              <button class="pill-tab" type="button" role="tab" data-tab="saved" aria-selected="false">
+                <span class="icon" data-icon="heart"></span>
+                Saved
+              </button>
+              <button class="pill-tab" type="button" role="tab" data-tab="downloads" aria-selected="false">
+                <span class="icon" data-icon="download"></span>
+                Downloads
+              </button>
+            </div>
+          </div>
+
+          <div class="desktop-topbar__slot" data-desktop-leading="settings" hidden>
+            <h1 class="desktop-settings-title">Settings</h1>
+          </div>
+        </div>
+
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <button class="desktop-nav__item is-active" type="button" data-nav="home" aria-current="page">
+            <span class="desktop-nav__icon"><span class="icon" data-icon="homeFilled"></span></span>
+            <span class="desktop-nav__label">Home</span>
+          </button>
+          <button class="desktop-nav__item" type="button" data-nav="library">
+            <span class="desktop-nav__icon"><span class="icon" data-icon="library"></span></span>
+            <span class="desktop-nav__label">Library</span>
+          </button>
+          <button class="desktop-nav__item" type="button" data-nav="settings">
+            <span class="desktop-nav__icon"><span class="icon" data-icon="settings"></span></span>
+            <span class="desktop-nav__label">Settings</span>
+          </button>
+          <span class="desktop-nav__divider" aria-hidden="true"></span>
+          <button class="desktop-nav__mobile" id="enter-mobile-preview" type="button" title="Preview mobile UI">
+            <span class="icon" data-icon="smartphone"></span>
+            <span>Mobile</span>
+          </button>
+        </nav>
+      </header>
+
       <main class="main">
         <!-- Home -->
         <section class="screen screen--home" id="screen-home">
@@ -80,35 +137,37 @@
             </label>
           </section>
 
-          <section class="section">
-            <div class="section__head">
-              <span class="section__icon"><span class="icon" data-icon="folder"></span></span>
-              <h2 class="section__title">Download location</h2>
-            </div>
-            <p class="section__subtitle">Downloads are written here with the system document picker.</p>
-            <div class="divider"></div>
-            <div class="path-field">
-              <span class="icon" data-icon="folder"></span>
-              <span class="path-field__text" id="download-path-text">/home/dawn/Music/Dawngasm</span>
-            </div>
-            <div class="button-row">
-              <button class="btn btn--filled" type="button">Choose folder</button>
-              <button class="btn btn--text" type="button">Open folder</button>
-            </div>
-          </section>
+          <div class="settings-grid">
+            <section class="section">
+              <div class="section__head">
+                <span class="section__icon"><span class="icon" data-icon="folder"></span></span>
+                <h2 class="section__title">Download location</h2>
+              </div>
+              <p class="section__subtitle">Downloads are written here with the system document picker.</p>
+              <div class="divider"></div>
+              <div class="path-field">
+                <span class="icon" data-icon="folder"></span>
+                <span class="path-field__text" id="download-path-text">/home/dawn/Music/Dawngasm</span>
+              </div>
+              <div class="button-row">
+                <button class="btn btn--filled" type="button">Choose folder</button>
+                <button class="btn btn--text" type="button">Open folder</button>
+              </div>
+            </section>
 
-          <section class="section">
-            <div class="section__head">
-              <span class="section__icon"><span class="icon" data-icon="trash"></span></span>
-              <h2 class="section__title">Downloaded entries</h2>
-            </div>
-            <p class="section__subtitle">Remove the library entries. Files already on disk are left alone.</p>
-            <div class="divider"></div>
-            <button class="btn btn--outlined" type="button">
-              <span class="icon" data-icon="trash"></span>
-              Remove downloaded entries
-            </button>
-          </section>
+            <section class="section">
+              <div class="section__head">
+                <span class="section__icon"><span class="icon" data-icon="trash"></span></span>
+                <h2 class="section__title">Downloaded entries</h2>
+              </div>
+              <p class="section__subtitle">Remove the library entries. Files already on disk are left alone.</p>
+              <div class="divider"></div>
+              <button class="btn btn--outlined" type="button">
+                <span class="icon" data-icon="trash"></span>
+                Remove downloaded entries
+              </button>
+            </section>
+          </div>
         </section>
 
         <!-- Floating Mini Player -->
@@ -165,13 +224,6 @@
           <button class="rail-item" type="button" data-nav="settings">
             <span class="rail-item__indicator"><span class="icon" data-icon="settings"></span></span>
             <span class="rail-item__label">Settings</span>
-          </button>
-        </div>
-
-        <div class="rail__footer">
-          <button class="mode-switch" id="enter-mobile-preview" type="button" title="Preview mobile UI">
-            <span class="icon" data-icon="smartphone"></span>
-            <span>Mobile</span>
           </button>
         </div>
       </nav>

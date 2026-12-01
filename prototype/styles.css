@@ -1617,7 +1617,244 @@ input:focus-visible {
   font-weight: 600;
 }
 
+/* ---------- Desktop shell (top bar, wide layout, floating search) ---------- */
+
+body:not(.is-mobile) .app-stage {
+  background: var(--background);
+}
+
+body:not(.is-mobile) .app {
+  flex-direction: column;
+  width: min(1600px, 100%);
+  margin: 0 auto;
+}
+
+body:not(.is-mobile) .main {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+body:not(.is-mobile) .rail,
+body:not(.is-mobile) #screen-home .topbar,
+body:not(.is-mobile) #screen-library .topbar,
+body:not(.is-mobile) #screen-settings .settings-title,
+body:not(.is-mobile) .fab {
+  display: none;
+}
+
+.desktop-topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 48px 8px;
+}
+
+.desktop-topbar__leading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 56px;
+}
+
+.desktop-topbar__slot {
+  width: 100%;
+  animation: desktop-leading-in 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.desktop-topbar__slot[hidden] {
+  display: none;
+}
+
+@keyframes desktop-leading-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.desktop-topbar .searchbar {
+  height: 56px;
+  border-radius: 28px;
+}
+
+.searchbar__shortcut {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--on-surface-variant);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  line-height: 1.2;
+}
+
+.searchbar.has-query .searchbar__shortcut {
+  display: none;
+}
+
+.desktop-settings-title {
+  margin: 0;
+  color: var(--on-background);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.2px;
+}
+
+.desktop-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.desktop-nav__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.desktop-nav__item:hover {
+  background: var(--hover-tint);
+  color: var(--on-surface);
+}
+
+.desktop-nav__item.is-active {
+  background: rgba(24, 50, 92, 0.55);
+  color: var(--on-secondary-container);
+}
+
+.desktop-nav__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desktop-nav__item .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.desktop-nav__divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 6px;
+  background: var(--border-subtle);
+}
+
+.desktop-nav__mobile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.desktop-nav__mobile:hover {
+  background: var(--hover-tint);
+  color: var(--on-surface);
+}
+
+.desktop-nav__mobile .icon {
+  width: 18px;
+  height: 18px;
+}
+
+body:not(.is-mobile) .list,
+body:not(.is-mobile) #library-list {
+  padding: 16px 48px calc(24px + var(--player-inset, 0px));
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body:not(.is-mobile) .post__actions {
+  width: auto;
+}
+
+body:not(.is-mobile) .screen--settings {
+  padding: 20px 48px calc(32px + var(--player-inset, 0px));
+}
+
+body:not(.is-mobile) .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+body:not(.is-mobile) .settings-grid .section {
+  margin-bottom: 0;
+  height: 100%;
+}
+
+/* Desktop floating search overlay */
+body:not(.is-mobile) .scrim {
+  background: rgba(3, 5, 10, 0.32);
+}
+
+body:not(.is-mobile) .sheet {
+  top: 88px;
+  left: 48px;
+  bottom: auto;
+  width: min(680px, calc(100% - 96px));
+  max-height: calc(100% - 112px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 36px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  transform: none;
+  transform-origin: top left;
+  animation: desktop-sheet-in 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes desktop-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+body:not(.is-mobile) .sheet__scroll {
+  padding: 20px 22px 22px;
+}
+
 /* ---------- Mobile UI (compact < 720px & desktop mobile preview) ---------- */
+
+body.is-mobile .desktop-topbar {
+  display: none;
+}
+
+body.is-mobile .icon-button--similar {
+  display: none;
+}
 
 body.is-mobile .app {
   flex-direction: column;
@@ -1730,7 +1967,7 @@ body.is-mobile .dropdown__value {
 }
 
 /* Phone showcase frame when previewing mobile UI on a wide desktop screen */
-@media (min-width: 720px) {
+@media (min-width: 840px) {
   body.is-mobile-preview .app-stage {
     display: flex;
     align-items: center;
@@ -1748,16 +1985,8 @@ body.is-mobile .dropdown__value {
   }
 }
 
-@media (max-width: 719px) {
+@media (max-width: 839px) {
   .preview-toolbar {
     display: none !important;
-  }
-}
-
-/* Give very wide windows the same generous gutters as a desktop app. */
-@media (min-width: 1800px) {
-  body:not(.is-mobile-preview) .settings-title,
-  body:not(.is-mobile-preview) .section {
-    max-width: 1240px;
   }
 }

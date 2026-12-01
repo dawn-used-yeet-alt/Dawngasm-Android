@@ -33,6 +33,7 @@ const ICONS = {
   skipNext: "M6 18 l8.5 -6 L6 6 v12 Z M16 6 v12 h2 V6 h-2 Z",
   smartphone: "M17 1.01 L7 1 c-1.1 0 -2 0.9 -2 2 v18 c0 1.1 0.9 2 2 2 h10 c1.1 0 2 -0.9 2 -2 V3 c0 -1.1 -0.9 -1.99 -2 -1.99 Z M17 19 H7 V5 h10 v14 Z",
   desktop: "M20 18 c1.1 0 1.99 -0.9 1.99 -2 L22 6 c0 -1.1 -0.9 -2 -2 -2 H4 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 H0 v2 h24 v-2 h-4 Z M4 6 h16 v10 H4 V6 Z",
+  hub: "M21 6.5 c-1.66 0 -3 1.34 -3 3 c0 0.07 0 0.14 0.01 0.21 l-2.03 0.68 c-0.64 -1.21 -1.82 -2.09 -3.22 -2.32 V5.91 C14.04 5.57 15 4.4 15 3 c0 -1.66 -1.34 -3 -3 -3 S9 1.34 9 3 c0 1.4 0.96 2.57 2.25 2.91 v2.16 c-1.4 0.23 -2.58 1.11 -3.22 2.32 L5.99 9.71 C6 9.64 6 9.57 6 9.5 c0 -1.66 -1.34 -3 -3 -3 S0 7.84 0 9.5 s1.34 3 3 3 c1.06 0 1.98 -0.55 2.52 -1.37 l2.03 0.68 c-0.2 1.29 0.17 2.66 1.09 3.69 l-1.41 1.77 C6.85 17.09 6.44 17 6 17 c-1.66 0 -3 1.34 -3 3 s1.34 3 3 3 s3 -1.34 3 -3 c0 -0.68 -0.22 -1.3 -0.6 -1.8 l1.41 -1.77 c1.36 0.76 3.02 0.75 4.37 0 l1.41 1.77 C15.22 18.7 15 19.32 15 20 c0 1.66 1.34 3 3 3 s3 -1.34 3 -3 s-1.34 -3 -3 -3 c-0.44 0 -0.85 0.09 -1.23 0.26 l-1.41 -1.77 c0.93 -1.04 1.29 -2.4 1.09 -3.69 l2.03 -0.68 c0.53 0.82 1.46 1.37 2.52 1.37 c1.66 0 3 -1.34 3 -3 S22.66 6.5 21 6.5 Z M3 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C4 10.05 3.55 10.5 3 10.5 Z M6 21 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C7 20.55 6.55 21 6 21 Z M11 3 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 c0 0.55 -0.45 1 -1 1 S11 3.55 11 3 Z M12 15 c-1.38 0 -2.5 -1.12 -2.5 -2.5 c0 -1.38 1.12 -2.5 2.5 -2.5 s2.5 1.12 2.5 2.5 C14.5 13.88 13.38 15 12 15 Z M18 19 c0.55 0 1 0.45 1 1 c0 0.55 -0.45 1 -1 1 s-1 -0.45 -1 -1 C17 19.45 17.45 19 18 19 Z M21 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C22 10.05 21.55 10.5 21 10.5 Z",
 };
 
 const FEED = [
@@ -362,7 +363,7 @@ function trackAuthor(post) {
 const appShell = document.getElementById("app-shell");
 const previewToolbar = document.getElementById("preview-toolbar");
 const downloadPathText = document.getElementById("download-path-text");
-const mobileMedia = window.matchMedia("(max-width: 719px)");
+const mobileMedia = window.matchMedia("(max-width: 839px)");
 
 const initialMode = new URLSearchParams(window.location.search).get("mode");
 let previewMode = initialMode === "mobile" ? "mobile" : "desktop";
@@ -445,6 +446,10 @@ function postMarkup(post, showSave) {
         title="${downloaded ? "Downloaded" : "Download"}">
         ${iconMarkup(downloaded ? "downloadDone" : "download")}
       </button>
+      <button class="icon-button icon-button--similar" type="button"
+        aria-label="Find similar tracks" title="Find similar">
+        ${iconMarkup("hub")}
+      </button>
     </div>
   </article>`;
 }
@@ -513,6 +518,18 @@ function bindListInteractions(list, getPosts) {
       downloadButton.setAttribute("aria-label", downloaded ? "Download track" : "Downloaded");
       downloadButton.title = downloaded ? "Download" : "Downloaded";
       setIcon(downloadButton, downloaded ? "download" : "downloadDone");
+      return;
+    }
+
+    const similarButton = event.target.closest(".icon-button--similar");
+    if (similarButton) {
+      const card = similarButton.closest(".post");
+      const post = getPosts().find((item) => item.id === card?.dataset.trackId);
+      if (post) {
+        showScreen("home");
+        setSearchRowQuery(`Similar to ${trackAuthor(post)}`);
+        homeList.scrollTop = 0;
+      }
       return;
     }
 
@@ -691,6 +708,8 @@ miniPlayerDismiss.addEventListener("click", dismissPlayer);
 
 const screens = [...document.querySelectorAll(".screen")];
 const railItems = [...document.querySelectorAll(".rail-item")];
+const desktopNavItems = [...document.querySelectorAll(".desktop-nav__item")];
+const desktopLeadingSlots = [...document.querySelectorAll("[data-desktop-leading]")];
 const railIconNames = {
   home: { active: "homeFilled", inactive: "home" },
   library: { active: "libraryFilled", inactive: "library" },
@@ -700,37 +719,47 @@ const railIconNames = {
 let activeScreen = "home";
 let activeLibraryTab = "history";
 
-function showScreen(name) {
-  activeScreen = name;
-  screens.forEach((screen) => {
-    screen.hidden = screen.id !== `screen-${name}`;
-  });
-  railItems.forEach((item) => {
+function syncNavCollection(items, iconSelector, name) {
+  items.forEach((item) => {
     const selected = item.dataset.nav === name;
     item.classList.toggle("is-active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
     setIcon(
-      item.querySelector(".rail-item__indicator"),
+      item.querySelector(iconSelector),
       selected ? railIconNames[item.dataset.nav].active : railIconNames[item.dataset.nav].inactive,
     );
   });
+}
+
+function showScreen(name) {
+  activeScreen = name;
+  screens.forEach((screen) => {
+    screen.hidden = screen.id !== `screen-${name}`;
+  });
+  desktopLeadingSlots.forEach((slot) => {
+    slot.hidden = slot.dataset.desktopLeading !== name;
+  });
+  syncNavCollection(railItems, ".rail-item__indicator", name);
+  syncNavCollection(desktopNavItems, ".desktop-nav__icon", name);
   if (name === "library") renderLibrary();
 }
 
 /* ---------- Library tabs ---------- */
 
-const tabIndicator = document.querySelector(".pill-tabs__indicator");
+const tabIndicators = [...document.querySelectorAll(".pill-tabs__indicator")];
 const tabButtons = [...document.querySelectorAll(".pill-tab")];
 const libraryList = document.getElementById("library-list");
 
 function updateTabIcons() {
-  const historyTab = tabButtons.find((tab) => tab.dataset.tab === "history");
-  const savedTab = tabButtons.find((tab) => tab.dataset.tab === "saved");
-  const downloadsTab = tabButtons.find((tab) => tab.dataset.tab === "downloads");
-  setIcon(historyTab, "history");
-  setIcon(savedTab, activeLibraryTab === "saved" ? "heartFilled" : "heart");
-  setIcon(downloadsTab, activeLibraryTab === "downloads" ? "downloadDone" : "download");
+  tabButtons.forEach((tab) => {
+    if (tab.dataset.tab === "history") setIcon(tab, "history");
+    else if (tab.dataset.tab === "saved") {
+      setIcon(tab, activeLibraryTab === "saved" ? "heartFilled" : "heart");
+    } else if (tab.dataset.tab === "downloads") {
+      setIcon(tab, activeLibraryTab === "downloads" ? "downloadDone" : "download");
+    }
+  });
 }
 
 function selectLibraryTab(tab) {
@@ -739,7 +768,9 @@ function selectLibraryTab(tab) {
   tabButtons.forEach((button) => {
     button.setAttribute("aria-selected", String(button.dataset.tab === tab));
   });
-  tabIndicator.style.transform = `translateX(${index * 100}%)`;
+  tabIndicators.forEach((indicator) => {
+    indicator.style.transform = `translateX(${index * 100}%)`;
+  });
   updateTabIcons();
   renderLibrary();
 }
@@ -807,6 +838,10 @@ homeList.addEventListener("scroll", () => syncListTopbar(homeList), { passive: t
 libraryList.addEventListener("scroll", () => syncListTopbar(libraryList), { passive: true });
 
 railItems.forEach((item) => {
+  item.addEventListener("click", () => showScreen(item.dataset.nav));
+});
+
+desktopNavItems.forEach((item) => {
   item.addEventListener("click", () => showScreen(item.dataset.nav));
 });
 
@@ -882,9 +917,14 @@ const AUTHOR_LOOKUP = [
 ];
 
 const searchLayer = document.getElementById("search-layer");
-const searchRow = document.getElementById("search-row");
-const searchRowText = searchRow.querySelector(".searchbar__text");
-const searchRowClear = document.getElementById("search-row-clear");
+const searchRows = [
+  document.getElementById("search-row"),
+  document.getElementById("desktop-search-row"),
+].map((row) => ({
+  row,
+  text: row.querySelector(".searchbar__text"),
+  clear: row.querySelector(".searchbar__clear"),
+}));
 const searchText = document.getElementById("search-text");
 const searchTextClear = document.getElementById("search-text-clear");
 const suggestionsEl = document.getElementById("search-suggestions");
@@ -1114,9 +1154,12 @@ function updatePreview() {
 }
 
 function setSearchRowQuery(summary) {
-  searchRow.classList.toggle("has-query", summary !== "");
-  searchRowText.textContent = summary || "Search titles and tags";
-  searchRowClear.hidden = summary === "";
+  const hasQuery = summary !== "";
+  searchRows.forEach(({ row, text, clear }) => {
+    row.classList.toggle("has-query", hasQuery);
+    text.textContent = summary || "Search titles and tags";
+    clear.hidden = !hasQuery;
+  });
 }
 
 function resetFilters() {
@@ -1157,21 +1200,22 @@ document.querySelectorAll("[data-search-dismiss]").forEach((element) => {
   element.addEventListener("click", closeSearch);
 });
 
-searchRow.addEventListener("click", openSearch);
-searchRow.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    openSearch();
-  }
+searchRows.forEach(({ row, clear }) => {
+  row.addEventListener("click", openSearch);
+  row.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openSearch();
+    }
+  });
+  clear.addEventListener("click", (event) => {
+    event.stopPropagation();
+    resetFilters();
+    setSearchRowQuery("");
+  });
 });
 
 document.querySelector(".fab").addEventListener("click", openSearch);
-
-searchRowClear.addEventListener("click", (event) => {
-  event.stopPropagation();
-  resetFilters();
-  setSearchRowQuery("");
-});
 
 searchText.addEventListener("input", () => {
   searchTextClear.hidden = searchText.value === "";
@@ -1197,10 +1241,48 @@ document.getElementById("search-submit").addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (!menuEl.hidden) {
-    closeMenu();
+  if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "k" || event.key.toLowerCase() === "f")) {
+    event.preventDefault();
+    openSearch();
+    searchText.focus();
     return;
   }
-  if (!searchLayer.hidden) closeSearch();
+
+  if (event.key === "Escape") {
+    if (!menuEl.hidden) {
+      closeMenu();
+      return;
+    }
+    if (!searchLayer.hidden) {
+      closeSearch();
+      return;
+    }
+    if (playerState.expanded) {
+      playerState.expanded = false;
+      renderMiniPlayer();
+      return;
+    }
+    if (activeScreen !== "home") {
+      showScreen("home");
+    }
+    return;
+  }
+
+  if (!searchLayer.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
+  if (!playerState.track) return;
+
+  if (event.key === " " && tag !== "BUTTON") {
+    event.preventDefault();
+    miniPlayerPlay.click();
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    playerState.positionSec = Math.max(0, playerState.positionSec - 10);
+    renderMiniPlayerProgress();
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    playerState.positionSec = Math.min(playerState.durationSec, playerState.positionSec + 10);
+    renderMiniPlayerProgress();
+  }
 });
