@@ -132,6 +132,12 @@ class DawngasmApiTest {
     }
 
     @Test
+    fun buildSearchUrlIncludesShowDeleted() {
+        val url = DawngasmApi.buildSearchUrl(baseUrl = "https://example.com")
+        assertEquals("1", url.parameters["showDeleted"])
+    }
+
+    @Test
     fun buildSearchUrlIncludesHostsAndExcludeHosts() {
         val url = DawngasmApi.buildSearchUrl(
             baseUrl = "https://example.com",
@@ -158,7 +164,7 @@ class DawngasmApiTest {
             postId = "post123",
             limit = 50,
         )
-        assertEquals("https://example.com/similar?post_id=post123&limit=50", url.toString())
+        assertEquals("https://example.com/similar?post_id=post123&limit=50&showDeleted=1", url.toString())
     }
 
     @Test

@@ -515,6 +515,7 @@ class DawngasmApi(
             parameters.append("page", (page + 1).toString())
             parameters.append("sort", apiSort(sort))
             parameters.append("window", apiWindow(window))
+            parameters.append("showDeleted", "1")
             if (query.isNotBlank()) parameters.append("text", query.trim())
             val included = includeTags.filter { it.isNotBlank() }.joinToString(",")
             if (included.isNotEmpty()) parameters.append("tags", included)
@@ -536,6 +537,7 @@ class DawngasmApi(
             path("similar")
             parameters.append("post_id", postId)
             parameters.append("limit", limit.coerceIn(1, 200).toString())
+            parameters.append("showDeleted", "1")
         }.build()
 
         fun parseTags(body: String): List<TagSuggestion> {
