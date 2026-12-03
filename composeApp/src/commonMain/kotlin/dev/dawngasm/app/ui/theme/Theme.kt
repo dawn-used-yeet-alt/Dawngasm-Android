@@ -5,6 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import dev.dawngasm.app.model.AppTheme
 
 /**
  * Dynamic color is disabled to keep the app's pink identity. Android keeps the
@@ -80,19 +85,124 @@ val PinkDarkColorScheme = darkColorScheme(
     inversePrimary = DarkInversePrimary,
 )
 
+val MidnightRoseColorScheme = darkColorScheme(
+    primary = MidnightRosePrimary,
+    onPrimary = MidnightRoseOnPrimary,
+    primaryContainer = MidnightRosePrimaryContainer,
+    onPrimaryContainer = MidnightRoseOnPrimaryContainer,
+    secondary = MidnightRoseSecondary,
+    onSecondary = MidnightRoseOnSecondary,
+    secondaryContainer = MidnightRoseSecondaryContainer,
+    onSecondaryContainer = MidnightRoseOnSecondaryContainer,
+    tertiary = MidnightRoseTertiary,
+    onTertiary = MidnightRoseOnTertiary,
+    tertiaryContainer = MidnightRoseTertiaryContainer,
+    onTertiaryContainer = MidnightRoseOnTertiaryContainer,
+    error = MidnightRoseError,
+    onError = MidnightRoseOnError,
+    errorContainer = MidnightRoseErrorContainer,
+    onErrorContainer = MidnightRoseOnErrorContainer,
+    background = MidnightRoseBackground,
+    onBackground = MidnightRoseOnBackground,
+    surface = MidnightRoseSurface,
+    onSurface = MidnightRoseOnSurface,
+    surfaceVariant = MidnightRoseSurfaceVariant,
+    onSurfaceVariant = MidnightRoseOnSurfaceVariant,
+    surfaceContainerLowest = MidnightRoseSurfaceContainerLowest,
+    surfaceContainerLow = MidnightRoseSurfaceContainerLow,
+    surfaceContainer = MidnightRoseSurfaceContainer,
+    surfaceContainerHigh = MidnightRoseSurfaceContainerHigh,
+    surfaceContainerHighest = MidnightRoseSurfaceContainerHighest,
+    outline = MidnightRoseOutline,
+    outlineVariant = MidnightRoseOutlineVariant,
+    inverseSurface = MidnightRoseInverseSurface,
+    inverseOnSurface = MidnightRoseInverseOnSurface,
+    inversePrimary = MidnightRoseInversePrimary,
+)
+
+@Immutable
+data class DawngasmVisualStyle(
+    val theme: AppTheme = AppTheme.PINK,
+    val isPrototype: Boolean = false,
+    val borderSubtle: Color = Color.Transparent,
+    val borderHover: Color = Color.Transparent,
+    val borderInput: Color = Color.Transparent,
+    val hoverTint: Color = Color.Transparent,
+    val floatingGlassBackground: Color = Color.Transparent,
+    val floatingGlassScrolledBackground: Color = Color.Transparent,
+    val floatingGlassBorder: Color = Color.Transparent,
+    val floatingGlassScrolledBorder: Color = Color.Transparent,
+    val floatingGlassTopSheen: Color = Color.Transparent,
+    val miniPlayerBackground: Color = Color.Transparent,
+    val nextButtonBorder: Color = Color.Transparent,
+    val playingCardBackground: Color = Color.Transparent,
+    val playingCardBorder: Color = Color.Transparent,
+    val leadTagColor: Color = Color.Unspecified,
+    val tagColor: Color = Color.Unspecified,
+    val authorColor: Color = Color.Unspecified,
+    val scrimColor: Color = Color.Black.copy(alpha = 0.32f),
+    val navActiveIndicatorBorder: Color = Color.Transparent,
+)
+
+private val PinkVisualStyle = DawngasmVisualStyle(
+    theme = AppTheme.PINK,
+    isPrototype = false,
+)
+
+private val MidnightRoseVisualStyle = DawngasmVisualStyle(
+    theme = AppTheme.MIDNIGHT_ROSE,
+    isPrototype = true,
+    borderSubtle = MidnightRoseBorderSubtle,
+    borderHover = MidnightRoseBorderHover,
+    borderInput = MidnightRoseBorderInput,
+    hoverTint = MidnightRoseHoverTint,
+    floatingGlassBackground = MidnightRoseFloatingGlassBackground,
+    floatingGlassScrolledBackground = MidnightRoseFloatingGlassScrolledBackground,
+    floatingGlassBorder = MidnightRoseFloatingGlassBorder,
+    floatingGlassScrolledBorder = MidnightRoseFloatingGlassScrolledBorder,
+    floatingGlassTopSheen = MidnightRoseFloatingGlassTopSheen,
+    miniPlayerBackground = MidnightRoseMiniPlayerBackground,
+    nextButtonBorder = MidnightRoseNextButtonBorder,
+    playingCardBackground = MidnightRosePlayingCardBackground,
+    playingCardBorder = MidnightRosePlayingCardBorder,
+    leadTagColor = MidnightRoseLeadTagColor,
+    tagColor = MidnightRoseTagColor,
+    authorColor = MidnightRoseAuthorColor,
+    scrimColor = MidnightRoseScrimColor,
+    navActiveIndicatorBorder = MidnightRoseNavActiveIndicatorBorder,
+)
+
+val LocalDawngasmVisualStyle = staticCompositionLocalOf { PinkVisualStyle }
+
 @Composable
 fun DawngasmTheme(
+    theme: AppTheme = AppTheme.DEFAULT,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    PlatformThemeEffect(darkTheme)
+    val effectiveDarkTheme = when (theme) {
+        AppTheme.PINK -> darkTheme
+        AppTheme.MIDNIGHT_ROSE -> true
+    }
+    PlatformThemeEffect(effectiveDarkTheme)
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) PinkDarkColorScheme else PinkLightColorScheme,
-        typography = DawngasmTypography,
-        shapes = DawngasmShapes,
-        content = content,
-    )
+    val colorScheme = when (theme) {
+        AppTheme.PINK -> if (darkTheme) PinkDarkColorScheme else PinkLightColorScheme
+        AppTheme.MIDNIGHT_ROSE -> MidnightRoseColorScheme
+    }
+    val visualStyle = when (theme) {
+        AppTheme.PINK -> PinkVisualStyle
+        AppTheme.MIDNIGHT_ROSE -> MidnightRoseVisualStyle
+    }
+
+    CompositionLocalProvider(LocalDawngasmVisualStyle provides visualStyle) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = DawngasmTypography,
+            shapes = DawngasmShapes,
+            content = content,
+        )
+    }
 }
 
 /** Platform hook for system bar / status bar appearance. */

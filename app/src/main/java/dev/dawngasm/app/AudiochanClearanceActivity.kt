@@ -6,6 +6,7 @@ import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.remember
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.data.CookieUtils
 import dev.dawngasm.app.data.HotaudioLog
@@ -24,7 +25,8 @@ class AudiochanClearanceActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            DawngasmTheme {
+            val theme = remember { AppPreferences(this@AudiochanClearanceActivity).theme() }
+            DawngasmTheme(theme = theme) {
                 AudiochanClearanceScreen(
                     onClearanceCaptured = { rawCookie, userAgent ->
                         captureClearance(rawCookie, userAgent)

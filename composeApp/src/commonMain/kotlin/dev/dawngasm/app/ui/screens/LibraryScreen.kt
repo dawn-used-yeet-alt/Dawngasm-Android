@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +18,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -31,7 +40,9 @@ import dev.dawngasm.app.state.LibrarySubTab
 import dev.dawngasm.app.ui.components.EmptyState
 import dev.dawngasm.app.ui.components.PillTabs
 import dev.dawngasm.app.ui.components.TrackCard
+import dev.dawngasm.app.ui.components.topCenterlineFadeMask
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 @Composable
 fun LibraryScreen(
@@ -49,26 +60,15 @@ fun LibraryScreen(
     onSimilarClick: ((Track) -> Unit)? = null,
     showTabs: Boolean = true,
     showSimilarAction: Boolean = false,
+    currentTrackId: String? = null,
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
     contentTopPadding: Dp = Dimens.ScreenHorizontalPadding,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("library_screen"),
-    ) {
-        if (showTabs) {
-            PillTabs(
-                selectedTab = selectedSubTab,
-                onTabSelected = onSubTabSelected,
-                modifier = Modifier.padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                    top = contentTopPadding,
-                ),
-            )
-        }
+    val style = LocalDawngasmVisualStyle.current
+    val useFloatingTopBar = style.isPrototype && showTabs
+    var isScrolled by remember(selectedSubTab) { mutableStateOf(false) }
 
+    val listContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = selectedSubTab,
             transitionSpec = {
@@ -83,6 +83,7 @@ fun LibraryScreen(
             label = "libraryTabTransition",
             modifier = Modifier.fillMaxSize(),
         ) { targetTab ->
+            val listTopPadding = if (useFloatingTopBar) 78.dp else contentTopPadding
             when (targetTab) {
                 LibrarySubTab.History -> TrackList(
                     tracks = historyTracks,
@@ -96,9 +97,14 @@ fun LibraryScreen(
                     onToggleDownload = onToggleDownload,
                     onSimilarClick = onSimilarClick,
                     showSimilarAction = showSimilarAction,
+                    currentTrackId = currentTrackId,
+                    useFloatingTopMask = useFloatingTopBar,
+                    onScrolledChange = { scrolled ->
+                        if (selectedSubTab == LibrarySubTab.History) isScrolled = scrolled
+                    },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
-                    contentTopPadding = contentTopPadding,
+                    contentTopPadding = listTopPadding,
                 )
 
                 LibrarySubTab.Saved -> TrackList(
@@ -113,9 +119,14 @@ fun LibraryScreen(
                     onToggleDownload = onToggleDownload,
                     onSimilarClick = onSimilarClick,
                     showSimilarAction = showSimilarAction,
+                    currentTrackId = currentTrackId,
+                    useFloatingTopMask = useFloatingTopBar,
+                    onScrolledChange = { scrolled ->
+                        if (selectedSubTab == LibrarySubTab.Saved) isScrolled = scrolled
+                    },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
-                    contentTopPadding = contentTopPadding,
+                    contentTopPadding = listTopPadding,
                 )
 
                 LibrarySubTab.Downloads -> TrackList(
@@ -130,11 +141,57 @@ fun LibraryScreen(
                     onToggleDownload = onToggleDownload,
                     onSimilarClick = onSimilarClick,
                     showSimilarAction = showSimilarAction,
+                    currentTrackId = currentTrackId,
+                    useFloatingTopMask = useFloatingTopBar,
+                    onScrolledChange = { scrolled ->
+                        if (selectedSubTab == LibrarySubTab.Downloads) isScrolled = scrolled
+                    },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
-                    contentTopPadding = contentTopPadding,
+                    contentTopPadding = listTopPadding,
                 )
             }
+        }
+    }
+
+    if (useFloatingTopBar) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("library_screen"),
+        ) {
+            listContent()
+            PillTabs(
+                selectedTab = selectedSubTab,
+                onTabSelected = onSubTabSelected,
+                isScrolled = isScrolled,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = 12.dp,
+                    ),
+            )
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("library_screen"),
+        ) {
+            if (showTabs) {
+                PillTabs(
+                    selectedTab = selectedSubTab,
+                    onTabSelected = onSubTabSelected,
+                    modifier = Modifier.padding(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = contentTopPadding,
+                    ),
+                )
+            }
+            listContent()
         }
     }
 }
@@ -153,10 +210,16 @@ private fun TrackList(
     bottomInset: Dp = 0.dp,
     onSimilarClick: ((Track) -> Unit)? = null,
     showSimilarAction: Boolean = false,
+    currentTrackId: String? = null,
+    useFloatingTopMask: Boolean = false,
+    onScrolledChange: (Boolean) -> Unit = {},
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
     contentTopPadding: Dp = Dimens.ScreenHorizontalPadding,
 ) {
     if (tracks.isEmpty()) {
+        LaunchedEffect(Unit) {
+            onScrolledChange(false)
+        }
         EmptyState(
             icon = emptyIcon,
             title = emptyTitle,
@@ -165,9 +228,27 @@ private fun TrackList(
         return
     }
 
+    val listState = rememberLazyListState()
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
+        }
+    }
+    LaunchedEffect(isScrolled) {
+        onScrolledChange(isScrolled)
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .then(
+                if (useFloatingTopMask) {
+                    Modifier.topCenterlineFadeMask(fadeStart = 40.dp, fadeEnd = 62.dp)
+                } else {
+                    Modifier
+                },
+            )
             .testTag(testTag),
         contentPadding = PaddingValues(
             start = horizontalPadding,
@@ -194,6 +275,7 @@ private fun TrackList(
                 cardPosition = position,
                 showSaveAction = false,
                 showSimilarAction = showSimilarAction,
+                isPlaying = currentTrackId != null && track.id == currentTrackId,
             )
             Spacer(modifier = Modifier.height(groupGap(position)))
         }

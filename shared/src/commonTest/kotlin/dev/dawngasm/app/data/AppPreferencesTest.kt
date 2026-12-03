@@ -1,6 +1,7 @@
 package dev.dawngasm.app.data
 
 import com.russhwolf.settings.MapSettings
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.Track
 import kotlin.test.Test
@@ -108,5 +109,18 @@ class AppPreferencesTest {
         assertEquals(1280, prefs.windowWidth())
         assertEquals(800, prefs.windowHeight())
         assertTrue(prefs.windowMaximized())
+    }
+
+    @Test
+    fun testThemePersistence() {
+        val settings = MapSettings()
+        val prefs = AppPreferences(settings)
+        assertEquals(AppTheme.PINK, prefs.theme())
+
+        prefs.saveTheme(AppTheme.MIDNIGHT_ROSE)
+        assertEquals(AppTheme.MIDNIGHT_ROSE, prefs.theme())
+
+        settings.putString(AppPreferences.KEY_THEME, "unknown")
+        assertEquals(AppTheme.PINK, prefs.theme())
     }
 }

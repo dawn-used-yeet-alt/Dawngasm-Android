@@ -3,6 +3,7 @@ package dev.dawngasm.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.state.NavigationTab
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 /**
  * Top bar used by the desktop shell. The leading slot holds the search field,
@@ -126,11 +128,12 @@ private fun DesktopNavItem(
     onClick: () -> Unit,
     testTag: String,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-        } else {
-            Color.Transparent
+        targetValue = when {
+            !selected -> Color.Transparent
+            style.isPrototype -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
         },
         animationSpec = tween(180),
         label = "desktopNavContainer",
@@ -150,6 +153,13 @@ private fun DesktopNavItem(
             .height(Dimens.DesktopNavItemHeight)
             .clip(CircleShape)
             .background(containerColor)
+            .then(
+                if (style.isPrototype && selected) {
+                    Modifier.border(1.dp, style.navActiveIndicatorBorder, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = Dimens.DesktopNavItemPadding)
             .testTag(testTag),

@@ -1,10 +1,13 @@
 package dev.dawngasm.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 @Composable
 fun SearchRow(
@@ -40,7 +45,33 @@ fun SearchRow(
     modifier: Modifier = Modifier,
     shortcutHint: String? = null,
     height: Dp = Dimens.SearchRowHeight,
+    isScrolled: Boolean = false,
 ) {
+    val style = LocalDawngasmVisualStyle.current
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            !style.isPrototype -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isScrolled -> style.floatingGlassScrolledBackground
+            else -> style.floatingGlassBackground
+        },
+        animationSpec = tween(180),
+        label = "searchRowBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isScrolled) style.floatingGlassScrolledBorder else style.floatingGlassBorder,
+        animationSpec = tween(180),
+        label = "searchRowBorder",
+    )
+    val shadowElevation by animateDpAsState(
+        targetValue = when {
+            !style.isPrototype -> 0.dp
+            isScrolled -> 10.dp
+            else -> 4.dp
+        },
+        animationSpec = tween(180),
+        label = "searchRowElevation",
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -50,9 +81,20 @@ fun SearchRow(
             .clickable(onClick = onClick)
             .testTag("search_row"),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = containerColor,
+        border = if (style.isPrototype) {
+            BorderStroke(
+                width = 1.dp,
+                brush = floatingGlassBorderBrush(
+                    borderColor = borderColor,
+                    topSheenColor = style.floatingGlassTopSheen,
+                ),
+            )
+        } else {
+            null
+        },
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = shadowElevation,
     ) {
         Row(
             modifier = Modifier
@@ -66,7 +108,11 @@ fun SearchRow(
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (style.isPrototype) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(Dimens.SearchIconSize),
             )
             Spacer(modifier = Modifier.width(10.dp))

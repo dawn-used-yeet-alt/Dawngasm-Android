@@ -132,7 +132,7 @@ fun main(args: Array<String>) {
                 )
             }
 
-            DawngasmTheme(darkTheme = true) {
+            DawngasmTheme(theme = uiState.theme, darkTheme = true) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     DawngasmApp(
                         state = uiState,

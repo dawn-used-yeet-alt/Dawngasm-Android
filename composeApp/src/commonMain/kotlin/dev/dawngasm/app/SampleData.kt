@@ -3,6 +3,7 @@ package dev.dawngasm.app
 import dev.dawngasm.app.data.ImportMode
 import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncStatus
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.AuthorSuggestion
 import dev.dawngasm.app.model.SearchRequest
@@ -94,6 +95,7 @@ object NoOpDawngasmActions : DawngasmActions {
     override fun refreshAudiochanClearance() = Unit
     override fun clearAudiochanClearance() = Unit
     override fun toggleMediaSessionService(enabled: Boolean) = Unit
+    override fun setTheme(theme: AppTheme) = Unit
     override suspend fun suggestTags(prefix: String): List<TagSuggestion> = emptyList()
     override suspend fun suggestAuthors(prefix: String): List<AuthorSuggestion> = emptyList()
     override suspend fun exportEncryptedBackup(password: String): Result<String> = Result.success("")

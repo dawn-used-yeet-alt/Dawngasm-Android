@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,10 +54,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.model.Track
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 import dev.dawngasm.app.util.compactScore
 import dev.dawngasm.app.util.relativeTime
 
@@ -74,8 +80,10 @@ fun TrackCard(
     cardPosition: CardGroupPosition = CardGroupPosition.Standalone,
     showSaveAction: Boolean = true,
     showSimilarAction: Boolean = false,
+    isPlaying: Boolean = false,
     onSimilarClick: () -> Unit = {},
 ) {
+    val style = LocalDawngasmVisualStyle.current
     var isExpanded by rememberSaveable(track.id) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
@@ -133,7 +141,19 @@ fun TrackCard(
             )
             .testTag("track_card_${track.id}"),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (style.isPrototype && isPlaying) {
+            style.playingCardBackground
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = if (style.isPrototype) {
+            BorderStroke(
+                width = 1.dp,
+                color = if (isPlaying) style.playingCardBorder else style.borderSubtle,
+            )
+        } else {
+            null
+        },
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -153,30 +173,72 @@ fun TrackCard(
                     .weight(1f)
                     .padding(end = 4.dp),
             ) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = if (isExpanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (style.isPrototype) {
+                    val annotatedTitle = remember(track.title, style) {
+                        formatPrototypeTitle(
+                            title = track.title,
+                            leadTagColor = style.leadTagColor,
+                            tagColor = style.tagColor,
+                        )
+                    }
+                    Text(
+                        text = annotatedTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = if (isExpanded) Int.MAX_VALUE else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = if (isExpanded) Int.MAX_VALUE else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(modifier = Modifier.size(3.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(
-                        text = buildString {
-                            append(track.displayAuthor)
-                            val age = relativeTime(track.createdUtc)
-                            if (age.isNotBlank()) append(" · $age")
-                            if (track.score > 0) append(" · ${compactScore(track.score)}")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (style.isPrototype) {
+                        val age = relativeTime(track.createdUtc)
+                        val metaText = remember(track.displayAuthor, age, track.score, style) {
+                            buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(
+                                        color = style.authorColor,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                ) {
+                                    append(track.displayAuthor)
+                                }
+                                if (age.isNotBlank()) append(" · $age")
+                                if (track.score > 0) append(" · ${compactScore(track.score)}")
+                            }
+                        }
+                        Text(
+                            text = metaText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Text(
+                            text = buildString {
+                                append(track.displayAuthor)
+                                val age = relativeTime(track.createdUtc)
+                                if (age.isNotBlank()) append(" · $age")
+                                if (track.score > 0) append(" · ${compactScore(track.score)}")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 

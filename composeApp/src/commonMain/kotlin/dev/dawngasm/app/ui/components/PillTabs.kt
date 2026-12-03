@@ -2,9 +2,11 @@ package dev.dawngasm.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,23 +46,67 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.state.LibrarySubTab
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 @Composable
 fun PillTabs(
     selectedTab: LibrarySubTab,
     onTabSelected: (LibrarySubTab) -> Unit,
     modifier: Modifier = Modifier,
+    isScrolled: Boolean = false,
 ) {
-    BoxWithConstraints(
+    val style = LocalDawngasmVisualStyle.current
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            !style.isPrototype -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isScrolled -> style.floatingGlassScrolledBackground
+            else -> style.floatingGlassBackground
+        },
+        animationSpec = tween(180),
+        label = "pillTabsBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isScrolled) style.floatingGlassScrolledBorder else style.floatingGlassBorder,
+        animationSpec = tween(180),
+        label = "pillTabsBorder",
+    )
+    val shadowElevation by animateDpAsState(
+        targetValue = when {
+            !style.isPrototype -> 0.dp
+            isScrolled -> 10.dp
+            else -> 4.dp
+        },
+        animationSpec = tween(180),
+        label = "pillTabsElevation",
+    )
+
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.PillTabsHeight)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(Dimens.PillTabsInnerPadding)
-            .selectableGroup()
             .testTag("pill_tabs"),
+        shape = CircleShape,
+        color = containerColor,
+        border = if (style.isPrototype) {
+            BorderStroke(
+                width = 1.dp,
+                brush = floatingGlassBorderBrush(
+                    borderColor = borderColor,
+                    topSheenColor = style.floatingGlassTopSheen,
+                ),
+            )
+        } else {
+            null
+        },
+        tonalElevation = 0.dp,
+        shadowElevation = shadowElevation,
     ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(Dimens.PillTabsInnerPadding)
+                .selectableGroup(),
+        ) {
         val totalWidth = maxWidth
         val tabWidth = totalWidth / 3
         val targetIndex = when (selectedTab) {
@@ -121,6 +168,7 @@ fun PillTabs(
                 testTag = "pill_tab_downloads",
                 modifier = Modifier.weight(1f),
             )
+        }
         }
     }
 }
