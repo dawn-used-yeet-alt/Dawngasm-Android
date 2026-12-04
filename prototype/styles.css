@@ -1619,12 +1619,25 @@ textarea:focus-visible {
   animation: scrim-in 180ms ease-out;
 }
 
+.sheet-layer.is-closing .scrim {
+  animation: scrim-out 180ms ease-in forwards;
+}
+
 @keyframes scrim-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -1640,17 +1653,32 @@ textarea:focus-visible {
   background: var(--surface-container-low);
   box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.46);
   transform: translateX(-50%);
-  animation: sheet-in 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: sheet-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sheet-layer.is-closing .sheet {
+  animation: sheet-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes sheet-in {
   from {
-    opacity: 0.5;
-    transform: translate(-50%, 60px);
+    opacity: 0.4;
+    transform: translate(-50%, 72px);
   }
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 72px);
   }
 }
 
@@ -2305,17 +2333,32 @@ body:not(.is-mobile) .sheet {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   transform: none;
   transform-origin: top left;
-  animation: desktop-sheet-in 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: desktop-sheet-in 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body:not(.is-mobile) .sheet-layer.is-closing .sheet {
+  animation: desktop-sheet-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes desktop-sheet-in {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.92);
+    transform: translateY(-10px) scale(0.90);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes desktop-sheet-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.92);
   }
 }
 

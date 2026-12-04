@@ -1489,16 +1489,29 @@ function resetFilters() {
 
 /* -- open / close -- */
 
+let searchCloseTimer = null;
+
 function openSearch() {
+  if (searchCloseTimer) {
+    window.clearTimeout(searchCloseTimer);
+    searchCloseTimer = null;
+  }
+  searchLayer.classList.remove("is-closing");
   searchLayer.hidden = false;
   closeMenu();
 }
 
 function closeSearch() {
-  searchLayer.hidden = true;
+  if (searchLayer.hidden || searchLayer.classList.contains("is-closing")) return;
   closeMenu();
   activeTagField = null;
   suggestionsEl.hidden = true;
+  searchLayer.classList.add("is-closing");
+  searchCloseTimer = window.setTimeout(() => {
+    searchLayer.hidden = true;
+    searchLayer.classList.remove("is-closing");
+    searchCloseTimer = null;
+  }, 200);
 }
 
 document.querySelectorAll("[data-search-dismiss]").forEach((element) => {

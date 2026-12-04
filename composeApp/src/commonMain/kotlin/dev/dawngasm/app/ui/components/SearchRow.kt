@@ -1,11 +1,15 @@
 package dev.dawngasm.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -122,29 +126,51 @@ fun SearchRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (shortcutHint != null && query.isBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (style.isPrototype) {
-                        style.searchShortcutBackground
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        text = shortcutHint,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .testTag("search_shortcut_hint"),
-                    )
+            AnimatedVisibility(
+                visible = shortcutHint != null && query.isBlank(),
+                enter = fadeIn(tween(140)) + scaleIn(
+                    initialScale = 0.85f,
+                    animationSpec = spring(
+                        dampingRatio = 0.6f,
+                        stiffness = 800f,
+                    ),
+                ),
+                exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.85f),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (style.isPrototype) {
+                            style.searchShortcutBackground
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Text(
+                            text = shortcutHint.orEmpty(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag("search_shortcut_hint"),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
             }
-            if (query.isNotBlank()) {
+            AnimatedVisibility(
+                visible = query.isNotBlank(),
+                enter = fadeIn(tween(140)) + scaleIn(
+                    initialScale = 0.72f,
+                    animationSpec = spring(
+                        dampingRatio = 0.6f,
+                        stiffness = 800f,
+                    ),
+                ),
+                exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.72f),
+            ) {
                 IconButton(
                     onClick = onClear,
                     modifier = Modifier

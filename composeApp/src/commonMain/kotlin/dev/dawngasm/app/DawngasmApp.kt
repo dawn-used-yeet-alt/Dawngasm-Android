@@ -595,12 +595,28 @@ fun DawngasmApp(
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
 
-                            if (selectedTab == NavigationTab.Home && !searchOpen) {
+                            AnimatedVisibility(
+                                visible = selectedTab == NavigationTab.Home && !searchOpen,
+                                enter = fadeIn(tween(150)) + scaleIn(
+                                    initialScale = 0.72f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.6f,
+                                        stiffness = 800f,
+                                    ),
+                                ),
+                                exit = fadeOut(tween(120)) + scaleOut(
+                                    targetScale = 0.72f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.85f,
+                                        stiffness = 800f,
+                                    ),
+                                ),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 16.dp, bottom = 16.dp + bottomInset),
+                            ) {
                                 SearchFab(
                                     onClick = { searchOpen = true },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp + bottomInset),
                                 )
                             }
                         }
@@ -655,10 +671,18 @@ fun DawngasmApp(
                     ) { height -> -height / 36 },
                 exit = fadeOut(tween(140)) +
                     scaleOut(
-                        targetScale = 0.94f,
-                        animationSpec = tween(170),
+                        targetScale = 0.92f,
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = 700f,
+                        ),
                     ) +
-                    slideOutVertically(tween(170)) { height -> -height / 60 },
+                    slideOutVertically(
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = 700f,
+                        ),
+                    ) { height -> -height / 40 },
                 label = "desktopSearchVisibility",
             ) {
                 searchSheet(true)
