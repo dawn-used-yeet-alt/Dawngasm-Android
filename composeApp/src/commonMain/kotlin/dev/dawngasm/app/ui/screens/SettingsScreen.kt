@@ -530,7 +530,6 @@ private fun BlockedTagsSection(
         },
     ) {
         Column(
-            modifier = Modifier.animateContentSize(animationSpec = ExpressiveSizeSpring),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (blockedTags.isEmpty()) {
@@ -847,7 +846,6 @@ private fun HostClearancesSection(
         subtitle = "Cloudflare verification for streams & downloads.",
     ) {
         Column(
-            modifier = Modifier.animateContentSize(animationSpec = ExpressiveSizeSpring),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             HostClearanceRow(
@@ -880,9 +878,7 @@ private fun HostClearanceRow(
     onClear: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = ExpressiveSizeSpring),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -996,7 +992,6 @@ private fun CrossDeviceSyncSection(
         },
     ) {
         Column(
-            modifier = Modifier.animateContentSize(animationSpec = ExpressiveSizeSpring),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (config.enabled && config.remoteUrl.isNotBlank()) {
@@ -1210,7 +1205,11 @@ private fun CrossDeviceSyncSection(
                 }
             }
 
-            if (config.enabled && !configExpanded) {
+            AnimatedVisibility(
+                visible = config.enabled && !configExpanded,
+                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+            ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1271,7 +1270,6 @@ private fun EncryptedBackupSection(
         },
     ) {
         Column(
-            modifier = Modifier.animateContentSize(animationSpec = ExpressiveSizeSpring),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedContent(
@@ -1280,7 +1278,7 @@ private fun EncryptedBackupSection(
                     (fadeIn(tween(180)) + scaleIn(
                         initialScale = 0.97f,
                         animationSpec = ExpressiveFloatSpring,
-                    )) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) { _, _ ->
+                    )) togetherWith fadeOut(tween(120)) using SizeTransform(clip = true) { _, _ ->
                         ExpressiveSizeSpring
                     }
                 },
