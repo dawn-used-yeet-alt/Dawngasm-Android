@@ -354,15 +354,13 @@
                 <label class="text-field text-field--compact">
                   <input id="backup-import-password" type="password" placeholder="Decryption password" aria-label="Decryption password">
                 </label>
-                <div class="setting-row setting-row--wrap">
-                  <div class="chip-row" id="backup-import-mode">
-                    <button class="filter-chip is-selected" type="button" data-import-mode="merge" aria-pressed="true">Merge</button>
-                    <button class="filter-chip" type="button" data-import-mode="replace" aria-pressed="false">Replace</button>
-                  </div>
-                  <div class="setting-row__actions">
-                    <button class="btn btn--outlined btn--sm" id="backup-choose-file-btn" type="button">Choose file</button>
-                    <button class="btn btn--filled btn--sm" id="backup-import-btn" type="button" disabled>Import</button>
-                  </div>
+                <div class="chip-row" id="backup-import-mode">
+                  <button class="filter-chip is-selected" type="button" data-import-mode="merge" aria-pressed="true">Merge</button>
+                  <button class="filter-chip" type="button" data-import-mode="replace" aria-pressed="false">Replace</button>
+                </div>
+                <div class="button-row">
+                  <button class="btn btn--filled btn--sm" id="backup-import-btn" type="button" disabled>Import</button>
+                  <button class="btn btn--outlined btn--sm" id="backup-choose-file-btn" type="button">Choose file</button>
                 </div>
               </div>
 

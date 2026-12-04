@@ -1392,10 +1392,9 @@ private fun EncryptedBackupSection(
                                 imeAction = ImeAction.Done,
                             ),
                         )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                                 InputChip(
@@ -1409,26 +1408,11 @@ private fun EncryptedBackupSection(
                                     label = { Text("Replace") },
                                 )
                             }
-                            if (platform.canPickBackupFiles()) {
-                                OutlinedButton(
-                                    enabled = !working,
-                                    onClick = {
-                                        platform.pickBackupFile { result ->
-                                            result.onSuccess { content ->
-                                                importSource = content
-                                                statusText = "Backup file loaded — enter password to import"
-                                            }.onFailure { err ->
-                                                val msg = err.message ?: "Could not read file"
-                                                statusText = msg
-                                                onNotifyMessage(msg, true)
-                                            }
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                ) {
-                                    Text("Choose file")
-                                }
-                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Button(
                                 enabled = !working && importSource.isNotBlank() && importPassword.isNotEmpty(),
                                 onClick = {
@@ -1452,6 +1436,26 @@ private fun EncryptedBackupSection(
                                 shape = CircleShape,
                             ) {
                                 Text("Import")
+                            }
+                            if (platform.canPickBackupFiles()) {
+                                OutlinedButton(
+                                    enabled = !working,
+                                    onClick = {
+                                        platform.pickBackupFile { result ->
+                                            result.onSuccess { content ->
+                                                importSource = content
+                                                statusText = "Backup file loaded — enter password to import"
+                                            }.onFailure { err ->
+                                                val msg = err.message ?: "Could not read file"
+                                                statusText = msg
+                                                onNotifyMessage(msg, true)
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Choose file")
+                                }
                             }
                         }
                     }
