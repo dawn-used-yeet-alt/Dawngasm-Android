@@ -33,6 +33,8 @@ const ICONS = {
   skipNext: "M6 18 l8.5 -6 L6 6 v12 Z M16 6 v12 h2 V6 h-2 Z",
   smartphone: "M17 1.01 L7 1 c-1.1 0 -2 0.9 -2 2 v18 c0 1.1 0.9 2 2 2 h10 c1.1 0 2 -0.9 2 -2 V3 c0 -1.1 -0.9 -1.99 -2 -1.99 Z M17 19 H7 V5 h10 v14 Z",
   desktop: "M20 18 c1.1 0 1.99 -0.9 1.99 -2 L22 6 c0 -1.1 -0.9 -2 -2 -2 H4 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 H0 v2 h24 v-2 h-4 Z M4 6 h16 v10 H4 V6 Z",
+  palette: "M12 3 c-4.97 0 -9 4.03 -9 9 s4.03 9 9 9 c0.83 0 1.5 -0.67 1.5 -1.5 c0 -0.39 -0.15 -0.74 -0.39 -1.01 c-0.23 -0.26 -0.38 -0.61 -0.38 -0.99 c0 -0.83 0.67 -1.5 1.5 -1.5 H16 c2.76 0 5 -2.24 5 -5 c0 -4.42 -4.03 -8 -9 -8 Z M6.5 12 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S5.67 9 6.5 9 S8 9.67 8 10.5 S7.33 12 6.5 12 Z M9.5 8 C8.67 8 8 7.33 8 6.5 S8.67 5 9.5 5 S11 5.67 11 6.5 S10.33 8 9.5 8 Z M14.5 8 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S13.67 5 14.5 5 S16 5.67 16 6.5 S15.33 8 14.5 8 Z M17.5 12 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S16.67 9 17.5 9 S19 9.67 19 10.5 S18.33 12 17.5 12 Z",
+  hub: "M21 6.5 c-1.66 0 -3 1.34 -3 3 c0 0.07 0 0.14 0.01 0.21 l-2.03 0.68 c-0.64 -1.21 -1.82 -2.09 -3.22 -2.32 V5.91 C14.04 5.57 15 4.4 15 3 c0 -1.66 -1.34 -3 -3 -3 S9 1.34 9 3 c0 1.4 0.96 2.57 2.25 2.91 v2.16 c-1.4 0.23 -2.58 1.11 -3.22 2.32 L5.99 9.71 C6 9.64 6 9.57 6 9.5 c0 -1.66 -1.34 -3 -3 -3 S0 7.84 0 9.5 s1.34 3 3 3 c1.06 0 1.98 -0.55 2.52 -1.37 l2.03 0.68 c-0.2 1.29 0.17 2.66 1.09 3.69 l-1.41 1.77 C6.85 17.09 6.44 17 6 17 c-1.66 0 -3 1.34 -3 3 s1.34 3 3 3 s3 -1.34 3 -3 c0 -0.68 -0.22 -1.3 -0.6 -1.8 l1.41 -1.77 c1.36 0.76 3.02 0.75 4.37 0 l1.41 1.77 C15.22 18.7 15 19.32 15 20 c0 1.66 1.34 3 3 3 s3 -1.34 3 -3 s-1.34 -3 -3 -3 c-0.44 0 -0.85 0.09 -1.23 0.26 l-1.41 -1.77 c0.93 -1.04 1.29 -2.4 1.09 -3.69 l2.03 -0.68 c0.53 0.82 1.46 1.37 2.52 1.37 c1.66 0 3 -1.34 3 -3 S22.66 6.5 21 6.5 Z M3 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C4 10.05 3.55 10.5 3 10.5 Z M6 21 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C7 20.55 6.55 21 6 21 Z M11 3 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 c0 0.55 -0.45 1 -1 1 S11 3.55 11 3 Z M12 15 c-1.38 0 -2.5 -1.12 -2.5 -2.5 c0 -1.38 1.12 -2.5 2.5 -2.5 s2.5 1.12 2.5 2.5 C14.5 13.88 13.38 15 12 15 Z M18 19 c0.55 0 1 0.45 1 1 c0 0.55 -0.45 1 -1 1 s-1 -0.45 -1 -1 C17 19.45 17.45 19 18 19 Z M21 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C22 10.05 21.55 10.5 21 10.5 Z",
 };
 
 const FEED = [
@@ -362,7 +364,7 @@ function trackAuthor(post) {
 const appShell = document.getElementById("app-shell");
 const previewToolbar = document.getElementById("preview-toolbar");
 const downloadPathText = document.getElementById("download-path-text");
-const mobileMedia = window.matchMedia("(max-width: 719px)");
+const mobileMedia = window.matchMedia("(max-width: 839px)");
 
 const initialMode = new URLSearchParams(window.location.search).get("mode");
 let previewMode = initialMode === "mobile" ? "mobile" : "desktop";
@@ -445,6 +447,10 @@ function postMarkup(post, showSave) {
         title="${downloaded ? "Downloaded" : "Download"}">
         ${iconMarkup(downloaded ? "downloadDone" : "download")}
       </button>
+      <button class="icon-button icon-button--similar" type="button"
+        aria-label="Find similar tracks" title="Find similar">
+        ${iconMarkup("hub")}
+      </button>
     </div>
   </article>`;
 }
@@ -513,6 +519,18 @@ function bindListInteractions(list, getPosts) {
       downloadButton.setAttribute("aria-label", downloaded ? "Download track" : "Downloaded");
       downloadButton.title = downloaded ? "Download" : "Downloaded";
       setIcon(downloadButton, downloaded ? "download" : "downloadDone");
+      return;
+    }
+
+    const similarButton = event.target.closest(".icon-button--similar");
+    if (similarButton) {
+      const card = similarButton.closest(".post");
+      const post = getPosts().find((item) => item.id === card?.dataset.trackId);
+      if (post) {
+        showScreen("home");
+        setSearchRowQuery(`Similar to ${trackAuthor(post)}`);
+        homeList.scrollTop = 0;
+      }
       return;
     }
 
@@ -691,6 +709,8 @@ miniPlayerDismiss.addEventListener("click", dismissPlayer);
 
 const screens = [...document.querySelectorAll(".screen")];
 const railItems = [...document.querySelectorAll(".rail-item")];
+const desktopNavItems = [...document.querySelectorAll(".desktop-nav__item")];
+const desktopLeadingSlots = [...document.querySelectorAll("[data-desktop-leading]")];
 const railIconNames = {
   home: { active: "homeFilled", inactive: "home" },
   library: { active: "libraryFilled", inactive: "library" },
@@ -700,37 +720,47 @@ const railIconNames = {
 let activeScreen = "home";
 let activeLibraryTab = "history";
 
-function showScreen(name) {
-  activeScreen = name;
-  screens.forEach((screen) => {
-    screen.hidden = screen.id !== `screen-${name}`;
-  });
-  railItems.forEach((item) => {
+function syncNavCollection(items, iconSelector, name) {
+  items.forEach((item) => {
     const selected = item.dataset.nav === name;
     item.classList.toggle("is-active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
     setIcon(
-      item.querySelector(".rail-item__indicator"),
+      item.querySelector(iconSelector),
       selected ? railIconNames[item.dataset.nav].active : railIconNames[item.dataset.nav].inactive,
     );
   });
+}
+
+function showScreen(name) {
+  activeScreen = name;
+  screens.forEach((screen) => {
+    screen.hidden = screen.id !== `screen-${name}`;
+  });
+  desktopLeadingSlots.forEach((slot) => {
+    slot.hidden = slot.dataset.desktopLeading !== name;
+  });
+  syncNavCollection(railItems, ".rail-item__indicator", name);
+  syncNavCollection(desktopNavItems, ".desktop-nav__icon", name);
   if (name === "library") renderLibrary();
 }
 
 /* ---------- Library tabs ---------- */
 
-const tabIndicator = document.querySelector(".pill-tabs__indicator");
+const tabIndicators = [...document.querySelectorAll(".pill-tabs__indicator")];
 const tabButtons = [...document.querySelectorAll(".pill-tab")];
 const libraryList = document.getElementById("library-list");
 
 function updateTabIcons() {
-  const historyTab = tabButtons.find((tab) => tab.dataset.tab === "history");
-  const savedTab = tabButtons.find((tab) => tab.dataset.tab === "saved");
-  const downloadsTab = tabButtons.find((tab) => tab.dataset.tab === "downloads");
-  setIcon(historyTab, "history");
-  setIcon(savedTab, activeLibraryTab === "saved" ? "heartFilled" : "heart");
-  setIcon(downloadsTab, activeLibraryTab === "downloads" ? "downloadDone" : "download");
+  tabButtons.forEach((tab) => {
+    if (tab.dataset.tab === "history") setIcon(tab, "history");
+    else if (tab.dataset.tab === "saved") {
+      setIcon(tab, activeLibraryTab === "saved" ? "heartFilled" : "heart");
+    } else if (tab.dataset.tab === "downloads") {
+      setIcon(tab, activeLibraryTab === "downloads" ? "downloadDone" : "download");
+    }
+  });
 }
 
 function selectLibraryTab(tab) {
@@ -739,7 +769,9 @@ function selectLibraryTab(tab) {
   tabButtons.forEach((button) => {
     button.setAttribute("aria-selected", String(button.dataset.tab === tab));
   });
-  tabIndicator.style.transform = `translateX(${index * 100}%)`;
+  tabIndicators.forEach((indicator) => {
+    indicator.style.transform = `translateX(${index * 100}%)`;
+  });
   updateTabIcons();
   renderLibrary();
 }
@@ -807,6 +839,10 @@ homeList.addEventListener("scroll", () => syncListTopbar(homeList), { passive: t
 libraryList.addEventListener("scroll", () => syncListTopbar(libraryList), { passive: true });
 
 railItems.forEach((item) => {
+  item.addEventListener("click", () => showScreen(item.dataset.nav));
+});
+
+desktopNavItems.forEach((item) => {
   item.addEventListener("click", () => showScreen(item.dataset.nav));
 });
 
@@ -882,9 +918,14 @@ const AUTHOR_LOOKUP = [
 ];
 
 const searchLayer = document.getElementById("search-layer");
-const searchRow = document.getElementById("search-row");
-const searchRowText = searchRow.querySelector(".searchbar__text");
-const searchRowClear = document.getElementById("search-row-clear");
+const searchRows = [
+  document.getElementById("search-row"),
+  document.getElementById("desktop-search-row"),
+].map((row) => ({
+  row,
+  text: row.querySelector(".searchbar__text"),
+  clear: row.querySelector(".searchbar__clear"),
+}));
 const searchText = document.getElementById("search-text");
 const searchTextClear = document.getElementById("search-text-clear");
 const suggestionsEl = document.getElementById("search-suggestions");
@@ -1114,9 +1155,12 @@ function updatePreview() {
 }
 
 function setSearchRowQuery(summary) {
-  searchRow.classList.toggle("has-query", summary !== "");
-  searchRowText.textContent = summary || "Search titles and tags";
-  searchRowClear.hidden = summary === "";
+  const hasQuery = summary !== "";
+  searchRows.forEach(({ row, text, clear }) => {
+    row.classList.toggle("has-query", hasQuery);
+    text.textContent = summary || "Search titles and tags";
+    clear.hidden = !hasQuery;
+  });
 }
 
 function resetFilters() {
@@ -1157,21 +1201,22 @@ document.querySelectorAll("[data-search-dismiss]").forEach((element) => {
   element.addEventListener("click", closeSearch);
 });
 
-searchRow.addEventListener("click", openSearch);
-searchRow.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    openSearch();
-  }
+searchRows.forEach(({ row, clear }) => {
+  row.addEventListener("click", openSearch);
+  row.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openSearch();
+    }
+  });
+  clear.addEventListener("click", (event) => {
+    event.stopPropagation();
+    resetFilters();
+    setSearchRowQuery("");
+  });
 });
 
 document.querySelector(".fab").addEventListener("click", openSearch);
-
-searchRowClear.addEventListener("click", (event) => {
-  event.stopPropagation();
-  resetFilters();
-  setSearchRowQuery("");
-});
 
 searchText.addEventListener("input", () => {
   searchTextClear.hidden = searchText.value === "";
@@ -1197,10 +1242,454 @@ document.getElementById("search-submit").addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (!menuEl.hidden) {
-    closeMenu();
+  if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "k" || event.key.toLowerCase() === "f")) {
+    event.preventDefault();
+    openSearch();
+    searchText.focus();
     return;
   }
-  if (!searchLayer.hidden) closeSearch();
+
+  if (event.key === "Escape") {
+    if (!menuEl.hidden) {
+      closeMenu();
+      return;
+    }
+    if (!searchLayer.hidden) {
+      closeSearch();
+      return;
+    }
+    if (playerState.expanded) {
+      playerState.expanded = false;
+      renderMiniPlayer();
+      return;
+    }
+    if (activeScreen !== "home") {
+      showScreen("home");
+    }
+    return;
+  }
+
+  if (!searchLayer.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
+  if (!playerState.track) return;
+
+  if (event.key === " " && tag !== "BUTTON") {
+    event.preventDefault();
+    miniPlayerPlay.click();
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    playerState.positionSec = Math.max(0, playerState.positionSec - 10);
+    renderMiniPlayerProgress();
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    playerState.positionSec = Math.min(playerState.durationSec, playerState.positionSec + 10);
+    renderMiniPlayerProgress();
+  }
+});
+
+/* ---------- Color Studio (live theme customizer) ---------- */
+
+const THEME_STORAGE_KEY = "dawngasm-prototype-theme";
+
+const THEME_GROUPS = [
+  {
+    title: "Surfaces",
+    tokens: [
+      { key: "--background", label: "App background" },
+      { key: "--surface-container-low", label: "Card & sheet" },
+      { key: "--surface-container", label: "Panels & menus" },
+      { key: "--surface-container-high", label: "Elevated controls" },
+      { key: "--surface-variant", label: "Chips & variant" },
+      { key: "--post-hover-bg", label: "Post hover" },
+      { key: "--post-playing-bg", label: "Selected post" },
+    ],
+  },
+  {
+    title: "Accents",
+    tokens: [
+      { key: "--primary", label: "Primary accent" },
+      { key: "--on-primary", label: "Text on primary" },
+      { key: "--primary-container", label: "Primary container" },
+      { key: "--on-primary-container", label: "Text on container" },
+      { key: "--blue-accent", label: "Secondary accent" },
+      { key: "--secondary-container", label: "Active nav pill" },
+      { key: "--on-secondary-container", label: "Active nav text" },
+    ],
+  },
+  {
+    title: "Text",
+    tokens: [
+      { key: "--on-background", label: "Title / main text" },
+      { key: "--on-surface", label: "Card text" },
+      { key: "--on-surface-variant", label: "Muted metadata" },
+    ],
+  },
+  {
+    title: "Borders",
+    tokens: [
+      { key: "--border-subtle", label: "Post & panel border" },
+      { key: "--border-hover", label: "Hover / selected border" },
+      { key: "--border-input", label: "Input outline" },
+    ],
+  },
+];
+
+const THEME_PRESETS = [
+  {
+    name: "Blue-Black & Pink",
+    dots: ["#070a12", "#111829", "#ff4fa3"],
+    values: null,
+  },
+  {
+    name: "Saikou",
+    dots: ["#0e0c0c", "#1c1c1c", "#f58fba"],
+    values: {
+      "--background": "#0e0c0c",
+      "--surface-container-low": "#171717",
+      "--surface-container": "#1c1c1c",
+      "--surface-container-high": "#262626",
+      "--surface-variant": "#303030",
+      "--post-hover-bg": "#1c1c1c",
+      "--post-playing-bg": "#1c1c1c",
+      "--primary": "#f58fba",
+      "--on-primary": "#33081c",
+      "--primary-container": "#8f2857",
+      "--on-primary-container": "#ffdbe9",
+      "--blue-accent": "#91a6ff",
+      "--secondary-container": "#262626",
+      "--on-secondary-container": "#eeeeee",
+      "--on-background": "#eeeeee",
+      "--on-surface": "#eeeeee",
+      "--on-surface-variant": "rgba(238, 238, 238, 0.66)",
+      "--border-subtle": "rgba(255, 255, 255, 0.14)",
+      "--border-hover": "#ff007f",
+      "--border-input": "rgba(145, 166, 255, 0.45)",
+    },
+  },
+  {
+    name: "Saikou Slate",
+    dots: ["#0a0a0a", "#101010", "#ff007f"],
+    values: {
+      "--background": "#0a0a0a",
+      "--surface-container-low": "#171717",
+      "--surface-container": "#1c1c1c",
+      "--surface-container-high": "#262626",
+      "--surface-variant": "#303030",
+      "--post-hover-bg": "#1c1c1c",
+      "--post-playing-bg": "#1c1c1c",
+      "--primary": "#ff007f",
+      "--on-primary": "#ffffff",
+      "--primary-container": "#c50053",
+      "--on-primary-container": "#ffd9e9",
+      "--blue-accent": "#91a6ff",
+      "--secondary-container": "#262626",
+      "--on-secondary-container": "#eeeeee",
+      "--on-background": "#eeeeee",
+      "--on-surface": "#eeeeee",
+      "--on-surface-variant": "rgba(238, 238, 238, 0.66)",
+      "--border-subtle": "rgba(255, 255, 255, 0.12)",
+      "--border-hover": "#ff007f",
+      "--border-input": "rgba(145, 166, 255, 0.3)",
+    },
+  },
+  {
+    name: "Saikou × Blue-Pink",
+    dots: ["#080b14", "#5b9bff", "#ff4fa3"],
+    values: {
+      "--background": "#080b14",
+      "--surface-container-low": "#0e1320",
+      "--surface-container": "#141b2d",
+      "--surface-container-high": "#1c263d",
+      "--surface-variant": "#24314f",
+      "--post-hover-bg": "#12192b",
+      "--post-playing-bg": "#1e1629",
+      "--primary": "#f58fba",
+      "--on-primary": "#33081c",
+      "--primary-container": "#8f2857",
+      "--on-primary-container": "#ffdbe9",
+      "--blue-accent": "#5b9bff",
+      "--secondary-container": "#18325c",
+      "--on-secondary-container": "#dceaff",
+      "--on-background": "#eef4ff",
+      "--on-surface": "#f1f6ff",
+      "--on-surface-variant": "#8fa4cc",
+      "--border-subtle": "rgba(91, 155, 255, 0.15)",
+      "--border-hover": "#ff4fa3",
+      "--border-input": "rgba(91, 155, 255, 0.32)",
+    },
+  },
+  {
+    name: "Saikou × Cyan-Pink",
+    dots: ["#090c0e", "#22d3ee", "#ff4fa3"],
+    values: {
+      "--background": "#090c0e",
+      "--surface-container-low": "#101518",
+      "--surface-container": "#161d21",
+      "--surface-container-high": "#1e282e",
+      "--surface-variant": "#27343c",
+      "--post-hover-bg": "#141a1e",
+      "--post-playing-bg": "#1e1622",
+      "--primary": "#f58fba",
+      "--on-primary": "#33081c",
+      "--primary-container": "#8f2857",
+      "--on-primary-container": "#ffdbe9",
+      "--blue-accent": "#22d3ee",
+      "--secondary-container": "#123b45",
+      "--on-secondary-container": "#cffafe",
+      "--on-background": "#eefafd",
+      "--on-surface": "#f0fbfd",
+      "--on-surface-variant": "#8eb2bc",
+      "--border-subtle": "rgba(34, 211, 238, 0.16)",
+      "--border-hover": "#ff4fa3",
+      "--border-input": "rgba(34, 211, 238, 0.32)",
+    },
+  },
+  {
+    name: "Rosewood",
+    dots: ["#140d10", "#22161b", "#ffb3c6"],
+    values: {
+      "--background": "#140d10",
+      "--surface-container-low": "#1c1216",
+      "--surface-container": "#22161b",
+      "--surface-container-high": "#2d1e24",
+      "--surface-variant": "#3d2931",
+      "--post-hover-bg": "#24171d",
+      "--post-playing-bg": "#2b1a22",
+      "--primary": "#ffb3c6",
+      "--on-primary": "#3e0a1d",
+      "--primary-container": "#6f253c",
+      "--on-primary-container": "#ffd9e2",
+      "--blue-accent": "#f48fb1",
+      "--secondary-container": "#3a252d",
+      "--on-secondary-container": "#ffe6ed",
+      "--on-background": "#fdf2f5",
+      "--on-surface": "#faebef",
+      "--on-surface-variant": "#b89ba5",
+      "--border-subtle": "rgba(255, 179, 198, 0.16)",
+      "--border-hover": "#ff6ea0",
+      "--border-input": "rgba(255, 179, 198, 0.34)",
+    },
+  },
+  {
+    name: "Midnight Violet",
+    dots: ["#0b0914", "#161228", "#c084fc"],
+    values: {
+      "--background": "#0b0914",
+      "--surface-container-low": "#120f21",
+      "--surface-container": "#161228",
+      "--surface-container-high": "#201a3a",
+      "--surface-variant": "#2f2752",
+      "--post-hover-bg": "#1a1530",
+      "--post-playing-bg": "#21193b",
+      "--primary": "#c084fc",
+      "--on-primary": "#240840",
+      "--primary-container": "#5b21b6",
+      "--on-primary-container": "#f3e8ff",
+      "--blue-accent": "#818cf8",
+      "--secondary-container": "#2e1f4d",
+      "--on-secondary-container": "#ede9fe",
+      "--on-background": "#f5f3ff",
+      "--on-surface": "#f3f0ff",
+      "--on-surface-variant": "#a79ec7",
+      "--border-subtle": "rgba(192, 132, 252, 0.18)",
+      "--border-hover": "#d946ef",
+      "--border-input": "rgba(192, 132, 252, 0.34)",
+    },
+  },
+  {
+    name: "Emerald Slate",
+    dots: ["#07110e", "#0f1f1a", "#34d399"],
+    values: {
+      "--background": "#07110e",
+      "--surface-container-low": "#0c1915",
+      "--surface-container": "#0f1f1a",
+      "--surface-container-high": "#162b24",
+      "--surface-variant": "#214036",
+      "--post-hover-bg": "#12241e",
+      "--post-playing-bg": "#152b24",
+      "--primary": "#34d399",
+      "--on-primary": "#03261b",
+      "--primary-container": "#065f46",
+      "--on-primary-container": "#d1fae5",
+      "--blue-accent": "#38bdf8",
+      "--secondary-container": "#134e3a",
+      "--on-secondary-container": "#d1fae5",
+      "--on-background": "#ecfdf5",
+      "--on-surface": "#ecfdf5",
+      "--on-surface-variant": "#8eb8a8",
+      "--border-subtle": "rgba(52, 211, 153, 0.16)",
+      "--border-hover": "#10b981",
+      "--border-input": "rgba(52, 211, 153, 0.32)",
+    },
+  },
+];
+
+const themeStudio = document.getElementById("theme-studio");
+const themeToggleBtn = document.getElementById("theme-studio-toggle");
+const themeCloseBtn = document.getElementById("theme-studio-close");
+const themePresetsEl = document.getElementById("theme-presets");
+const themeGroupsEl = document.getElementById("theme-groups");
+const themeResetBtn = document.getElementById("theme-reset");
+const themeCopyBtn = document.getElementById("theme-copy-css");
+
+const rootStyle = document.documentElement.style;
+const defaultThemeValues = {};
+const computedRoot = getComputedStyle(document.documentElement);
+THEME_GROUPS.forEach((group) => {
+  group.tokens.forEach(({ key }) => {
+    defaultThemeValues[key] = computedRoot.getPropertyValue(key).trim();
+  });
+});
+
+let themeOverrides = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || "{}");
+  if (saved && typeof saved === "object") themeOverrides = saved;
+} catch {
+  themeOverrides = {};
+}
+
+function toHexColor(value) {
+  const trimmed = String(value || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  const match = trimmed.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (match) {
+    const hex = [match[1], match[2], match[3]]
+      .map((n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0"))
+      .join("");
+    return `#${hex}`;
+  }
+  return "#000000";
+}
+
+function applyThemeOverrides() {
+  Object.keys(defaultThemeValues).forEach((key) => {
+    if (themeOverrides[key]) rootStyle.setProperty(key, themeOverrides[key]);
+    else rootStyle.removeProperty(key);
+  });
+}
+
+function saveThemeOverrides() {
+  try {
+    if (Object.keys(themeOverrides).length) {
+      localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(themeOverrides));
+    } else {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
+function syncThemeInputs() {
+  themeGroupsEl.querySelectorAll(".theme-row").forEach((row) => {
+    const key = row.dataset.token;
+    const value = themeOverrides[key] ?? defaultThemeValues[key];
+    row.querySelector(".theme-row__picker").value = toHexColor(value);
+    row.querySelector(".theme-row__hex").value = value;
+  });
+}
+
+function renderThemeStudio() {
+  themePresetsEl.innerHTML = THEME_PRESETS.map(
+    (preset, index) => `<button class="theme-preset" type="button" data-preset="${index}">
+      <span class="theme-preset__dots">${preset.dots
+        .map((c) => `<span class="theme-preset__dot" style="background:${c}"></span>`)
+        .join("")}</span>
+      <span>${esc(preset.name)}</span>
+    </button>`,
+  ).join("");
+
+  themeGroupsEl.innerHTML = THEME_GROUPS.map(
+    (group) => `<div class="theme-group">
+      <h3 class="theme-group__title">${esc(group.title)}</h3>
+      ${group.tokens
+        .map(({ key, label }) => {
+          const val = themeOverrides[key] ?? defaultThemeValues[key];
+          return `<div class="theme-row" data-token="${esc(key)}">
+            <label class="theme-row__label">${esc(label)}</label>
+            <input class="theme-row__picker" type="color" value="${esc(toHexColor(val))}" aria-label="${esc(label)} color picker">
+            <input class="theme-row__hex" type="text" value="${esc(val)}" aria-label="${esc(label)} color value">
+          </div>`;
+        })
+        .join("")}
+    </div>`,
+  ).join("");
+}
+
+applyThemeOverrides();
+renderThemeStudio();
+
+themeToggleBtn.addEventListener("click", () => {
+  const open = themeStudio.hidden;
+  themeStudio.hidden = !open;
+  themeToggleBtn.setAttribute("aria-expanded", String(open));
+});
+
+themeCloseBtn.addEventListener("click", () => {
+  themeStudio.hidden = true;
+  themeToggleBtn.setAttribute("aria-expanded", "false");
+});
+
+themePresetsEl.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-preset]");
+  if (!btn) return;
+  const preset = THEME_PRESETS[Number(btn.dataset.preset)];
+  themeOverrides = preset?.values ? { ...preset.values } : {};
+  applyThemeOverrides();
+  saveThemeOverrides();
+  syncThemeInputs();
+});
+
+themeGroupsEl.addEventListener("input", (event) => {
+  const row = event.target.closest(".theme-row");
+  if (!row) return;
+  const key = row.dataset.token;
+  if (event.target.classList.contains("theme-row__picker")) {
+    const hex = event.target.value;
+    themeOverrides[key] = hex;
+    row.querySelector(".theme-row__hex").value = hex;
+    applyThemeOverrides();
+    saveThemeOverrides();
+  } else if (event.target.classList.contains("theme-row__hex")) {
+    const val = event.target.value.trim();
+    if (val && CSS.supports("color", val)) {
+      themeOverrides[key] = val;
+      row.querySelector(".theme-row__picker").value = toHexColor(val);
+      applyThemeOverrides();
+      saveThemeOverrides();
+    }
+  }
+});
+
+themeResetBtn.addEventListener("click", () => {
+  themeOverrides = {};
+  applyThemeOverrides();
+  saveThemeOverrides();
+  syncThemeInputs();
+});
+
+themeCopyBtn.addEventListener("click", async () => {
+  const lines = Object.keys(defaultThemeValues).map((key) => {
+    const val = themeOverrides[key] ?? defaultThemeValues[key];
+    return `  ${key}: ${val};`;
+  });
+  const css = `:root {\n${lines.join("\n")}\n}`;
+  try {
+    await navigator.clipboard.writeText(css);
+    themeCopyBtn.textContent = "Copied!";
+    window.setTimeout(() => {
+      themeCopyBtn.textContent = "Copy CSS";
+    }, 1400);
+  } catch {
+    themeCopyBtn.textContent = "Copy failed";
+    window.setTimeout(() => {
+      themeCopyBtn.textContent = "Copy CSS";
+    }, 1400);
+  }
 });
