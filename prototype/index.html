@@ -124,222 +124,260 @@
         <section class="screen screen--settings" id="screen-settings" hidden>
           <h1 class="settings-title">Settings</h1>
 
-          <section class="section">
-            <div class="section__head">
-              <span class="section__icon"><span class="icon" data-icon="tag"></span></span>
-              <h2 class="section__title">Blocked tags</h2>
-            </div>
-            <p class="section__subtitle">Posts carrying these tags are hidden by the index.</p>
-            <div class="divider"></div>
-            <div class="section__stack">
-              <div id="blocked-tags-wrap">
-                <div class="chips" id="blocked-tags"></div>
-              </div>
-              <label class="text-field">
-                <input id="blocked-tag-input" type="text" placeholder="Type a tag, e.g. incest" aria-label="Type a tag, e.g. incest">
-              </label>
-            </div>
-          </section>
-
           <div class="settings-grid">
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="folder"></span></span>
-                <h2 class="section__title">Download location</h2>
-              </div>
-              <p class="section__subtitle">Downloads are written here with the system document picker.</p>
-              <div class="divider"></div>
-              <div class="section__stack">
-                <div class="path-field">
-                  <span class="icon" data-icon="folder"></span>
-                  <span class="path-field__text" id="download-path-text">/home/dawn/Music/Dawngasm</span>
-                </div>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="choose-folder-btn" type="button">Choose folder</button>
-                  <button class="btn btn--text desktop-only" id="open-folder-btn" type="button">Open folder</button>
-                </div>
-              </div>
-            </section>
-
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="trash"></span></span>
-                <h2 class="section__title">Downloaded entries</h2>
-              </div>
-              <p class="section__subtitle">Remove the library entries. Files already on disk are left alone.</p>
-              <div class="divider"></div>
-              <div class="button-row">
-                <button class="btn btn--outlined" id="clear-downloads-btn" type="button">
-                  <span class="icon" data-icon="trash"></span>
-                  Remove downloaded entries
-                </button>
-              </div>
-            </section>
-
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="radio"></span></span>
-                <h2 class="section__title">Media session service</h2>
-              </div>
-              <p class="section__subtitle">Keep audio playing in the background with lock screen controls and system notifications.</p>
-              <div class="divider"></div>
-              <div class="switch-row">
-                <span class="status-text is-active" id="media-session-status">Enabled</span>
-                <button class="m3-switch is-checked" id="media-session-switch" type="button" role="switch" aria-checked="true" aria-label="Media session service">
-                  <span class="m3-switch__track">
-                    <span class="m3-switch__thumb"></span>
-                  </span>
-                </button>
-              </div>
-            </section>
-
+            <!-- 1. Appearance & playback -->
             <section class="section">
               <div class="section__head">
                 <span class="section__icon"><span class="icon" data-icon="palette"></span></span>
-                <h2 class="section__title">Theme</h2>
+                <h2 class="section__title">Appearance &amp; playback</h2>
               </div>
-              <p class="section__subtitle">Switch between Classic Pink and the Saikou prototype look.</p>
-              <div class="divider"></div>
-              <div class="section__stack" id="theme-options">
-                <button class="theme-card" type="button" data-app-theme="pink" aria-pressed="false">
-                  <span class="theme-swatch theme-swatch--pink" aria-hidden="true">
-                    <span class="theme-swatch__dot theme-swatch__dot--primary"></span>
-                    <span class="theme-swatch__dot theme-swatch__dot--accent"></span>
-                  </span>
-                  <span class="theme-card__body">
-                    <span class="theme-card__title">Classic Pink</span>
-                    <span class="theme-card__desc">Material 3 pink palette following system light and dark mode.</span>
-                  </span>
-                  <span class="theme-card__badge" hidden>Active</span>
-                </button>
-                <button class="theme-card is-selected" type="button" data-app-theme="saikou" aria-pressed="true">
-                  <span class="theme-swatch theme-swatch--saikou" aria-hidden="true">
-                    <span class="theme-swatch__dot theme-swatch__dot--primary"></span>
-                    <span class="theme-swatch__dot theme-swatch__dot--accent"></span>
-                  </span>
-                  <span class="theme-card__body">
-                    <span class="theme-card__title">Saikou</span>
-                    <span class="theme-card__desc">Charcoal &amp; hot pink with frosted topbars and highlighted tags.</span>
-                  </span>
-                  <span class="theme-card__badge">Active</span>
-                </button>
-              </div>
-            </section>
 
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="language"></span></span>
-                <h2 class="section__title">hotaudio</h2>
-              </div>
-              <p class="section__subtitle">hotaudio hides its audio behind a Cloudflare check. Open the site in the app, pass the check, and the clearance is saved for playback and downloads.</p>
               <div class="divider"></div>
+
               <div class="section__stack">
-                <p class="status-text" id="hotaudio-status">No clearance saved</p>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="hotaudio-check-btn" type="button">Open hotaudio check</button>
-                  <button class="btn btn--text" id="hotaudio-clear-btn" type="button" hidden>Clear</button>
-                </div>
-              </div>
-            </section>
-
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="language"></span></span>
-                <h2 class="section__title">audiochan</h2>
-              </div>
-              <p class="section__subtitle">audiochan protects audio streams with Cloudflare Turnstile. Open the check in the app, pass verification, and the clearance is saved for playback and downloads.</p>
-              <div class="divider"></div>
-              <div class="section__stack">
-                <p class="status-text" id="audiochan-status">No clearance saved</p>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="audiochan-check-btn" type="button">Open audiochan check</button>
-                  <button class="btn btn--text" id="audiochan-clear-btn" type="button" hidden>Clear</button>
-                </div>
-              </div>
-            </section>
-
-            <section class="section">
-              <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="lock"></span></span>
-                <h2 class="section__title">Encrypted backup</h2>
-              </div>
-              <p class="section__subtitle">Export or import saved tracks, full listening history, blocked tags, and feed filters as encrypted ASCII text.</p>
-              <div class="divider"></div>
-              <div class="section__stack section__stack--lg">
-                <span class="field-label">Export</span>
-                <label class="text-field">
-                  <input id="backup-export-password" type="password" placeholder="Backup password" aria-label="Backup password">
-                </label>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="backup-save-btn" type="button" disabled>Save file</button>
-                  <button class="btn btn--outlined" id="backup-copy-btn" type="button" disabled>Copy text</button>
+                <div class="theme-grid" id="theme-options" role="radiogroup" aria-label="Theme">
+                  <button class="theme-tile" type="button" data-app-theme="pink" aria-pressed="false">
+                    <span class="theme-swatch theme-swatch--pink" aria-hidden="true">
+                      <span class="theme-swatch__dot theme-swatch__dot--primary"></span>
+                      <span class="theme-swatch__dot theme-swatch__dot--accent"></span>
+                    </span>
+                    <span class="theme-tile__body">
+                      <span class="theme-tile__title">Classic Pink</span>
+                      <span class="theme-tile__desc">Material 3</span>
+                    </span>
+                    <span class="theme-tile__badge" hidden>Active</span>
+                  </button>
+                  <button class="theme-tile is-selected" type="button" data-app-theme="saikou" aria-pressed="true">
+                    <span class="theme-swatch theme-swatch--saikou" aria-hidden="true">
+                      <span class="theme-swatch__dot theme-swatch__dot--primary"></span>
+                      <span class="theme-swatch__dot theme-swatch__dot--accent"></span>
+                    </span>
+                    <span class="theme-tile__body">
+                      <span class="theme-tile__title">Saikou</span>
+                      <span class="theme-tile__desc">Charcoal &amp; pink</span>
+                    </span>
+                    <span class="theme-tile__badge">Active</span>
+                  </button>
                 </div>
 
                 <div class="divider divider--inset"></div>
 
-                <span class="field-label">Import</span>
-                <label class="text-field text-field--wrapping text-field--multiline">
-                  <span class="text-field__placeholder" aria-hidden="true">Paste DAWNGASM-ENC-V1:... text, HTTPS/Gist link, or file path</span>
-                  <textarea id="backup-import-source" rows="1" placeholder=" " aria-label="Paste DAWNGASM-ENC-V1:... text, HTTPS/Gist link, or file path"></textarea>
-                </label>
-                <label class="text-field">
-                  <input id="backup-import-password" type="password" placeholder="Decryption password" aria-label="Decryption password">
-                </label>
-                <div class="chip-row" id="backup-import-mode">
-                  <button class="filter-chip is-selected" type="button" data-import-mode="merge" aria-pressed="true">Merge</button>
-                  <button class="filter-chip" type="button" data-import-mode="replace" aria-pressed="false">Replace</button>
+                <div class="setting-row">
+                  <div class="setting-row__info">
+                    <span class="setting-row__title">Media session service</span>
+                    <span class="setting-row__meta" id="media-session-meta">Enabled · Background &amp; lock screen</span>
+                  </div>
+                  <button class="m3-switch is-checked" id="media-session-switch" type="button" role="switch" aria-checked="true" aria-label="Media session service">
+                    <span class="m3-switch__track">
+                      <span class="m3-switch__thumb"></span>
+                    </span>
+                  </button>
                 </div>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="backup-import-btn" type="button" disabled>Import</button>
-                  <button class="btn btn--outlined" id="backup-choose-file-btn" type="button">Choose file</button>
-                </div>
-                <p class="status-note" id="backup-status" hidden></p>
               </div>
             </section>
 
+            <!-- 2. Blocked tags -->
+            <section class="section">
+              <div class="section__head">
+                <span class="section__icon"><span class="icon" data-icon="tag"></span></span>
+                <div class="section__head-text">
+                  <h2 class="section__title">Blocked tags</h2>
+                  <p class="section__subtitle">Hidden from feed and search.</p>
+                </div>
+                <span class="count-pill" id="blocked-tags-count">0</span>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="section__stack">
+                <div id="blocked-tags-wrap">
+                  <div class="chips" id="blocked-tags"></div>
+                </div>
+                <label class="text-field text-field--compact">
+                  <input id="blocked-tag-input" type="text" placeholder="Add tag, e.g. incest" aria-label="Add tag, e.g. incest">
+                </label>
+              </div>
+            </section>
+
+            <!-- 3. Downloads -->
+            <section class="section">
+              <div class="section__head">
+                <span class="section__icon"><span class="icon" data-icon="folder"></span></span>
+                <div class="section__head-text">
+                  <h2 class="section__title">Downloads</h2>
+                  <p class="section__subtitle">Saved with the system document picker.</p>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="section__stack">
+                <div class="setting-row setting-row--wrap">
+                  <div class="path-field path-field--inline">
+                    <span class="icon" data-icon="folder"></span>
+                    <span class="path-field__text" id="download-path-text">/home/dawn/Music/Dawngasm</span>
+                  </div>
+                  <div class="setting-row__actions">
+                    <button class="btn btn--filled btn--sm" id="choose-folder-btn" type="button">Choose</button>
+                    <button class="btn btn--text btn--sm desktop-only" id="open-folder-btn" type="button">Open</button>
+                  </div>
+                </div>
+
+                <div class="divider divider--inset"></div>
+
+                <div class="setting-row">
+                  <div class="setting-row__info">
+                    <span class="setting-row__title">Downloaded entries</span>
+                    <span class="setting-row__meta">Removes library entries only</span>
+                  </div>
+                  <button class="btn btn--outlined btn--sm" id="clear-downloads-btn" type="button">
+                    <span class="icon" data-icon="trash"></span>
+                    Clear
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 4. Host clearances -->
+            <section class="section">
+              <div class="section__head">
+                <span class="section__icon"><span class="icon" data-icon="language"></span></span>
+                <div class="section__head-text">
+                  <h2 class="section__title">Host clearances</h2>
+                  <p class="section__subtitle">Cloudflare verification for streams &amp; downloads.</p>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="section__stack">
+                <div class="setting-row">
+                  <div class="setting-row__info">
+                    <span class="setting-row__title">hotaudio</span>
+                    <span class="setting-row__meta" id="hotaudio-status">No clearance saved</span>
+                  </div>
+                  <div class="setting-row__actions">
+                    <button class="btn btn--text btn--sm" id="hotaudio-clear-btn" type="button" hidden>Clear</button>
+                    <button class="btn btn--filled btn--sm" id="hotaudio-check-btn" type="button">Verify</button>
+                  </div>
+                </div>
+
+                <div class="divider divider--inset"></div>
+
+                <div class="setting-row">
+                  <div class="setting-row__info">
+                    <span class="setting-row__title">audiochan</span>
+                    <span class="setting-row__meta" id="audiochan-status">No clearance saved</span>
+                  </div>
+                  <div class="setting-row__actions">
+                    <button class="btn btn--text btn--sm" id="audiochan-clear-btn" type="button" hidden>Clear</button>
+                    <button class="btn btn--filled btn--sm" id="audiochan-check-btn" type="button">Verify</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 5. Cross-device sync -->
             <section class="section">
               <div class="section__head">
                 <span class="section__icon"><span class="icon" data-icon="sync"></span></span>
-                <h2 class="section__title">Cross-device sync</h2>
+                <div class="section__head-text">
+                  <h2 class="section__title">Cross-device sync</h2>
+                  <p class="section__subtitle" id="sync-status">Off · Gist, WebDAV, or read-only link</p>
+                </div>
+                <button class="btn btn--text btn--sm" id="sync-toggle-config" type="button" aria-expanded="false" aria-controls="sync-config-body">
+                  Set up
+                </button>
               </div>
-              <p class="section__subtitle">End-to-end encrypted conflict-free sync over HTTP/WebDAV, GitHub Gist, or a read-only link. Credentials stay in platform secure storage.</p>
+
               <div class="divider"></div>
+
               <div class="section__stack">
-                <p class="status-text" id="sync-status">Off</p>
                 <div class="chip-row chip-row--wrap" id="sync-backend-chips">
                   <button class="filter-chip is-selected" type="button" data-sync-backend="GITHUB_GIST" aria-pressed="true">GitHub Gist</button>
                   <button class="filter-chip" type="button" data-sync-backend="HTTP" aria-pressed="false">HTTP / WebDAV</button>
                   <button class="filter-chip" type="button" data-sync-backend="READ_ONLY_LINK" aria-pressed="false">Read-only link</button>
                 </div>
-                <label class="text-field text-field--wrapping">
-                  <span class="text-field__placeholder" id="sync-remote-placeholder" aria-hidden="true">Gist URL/ID (leave blank with PAT to create private gist)</span>
-                  <input id="sync-remote-url" type="text" placeholder=" " aria-label="Gist URL/ID (leave blank with PAT to create private gist)">
-                </label>
-                <label class="text-field" id="sync-gist-filename-field">
-                  <input id="sync-gist-filename" type="text" value="dawngasm-backup.txt" placeholder="Gist filename (dawngasm-backup.txt)" aria-label="Gist filename (dawngasm-backup.txt)">
-                </label>
-                <label class="text-field" id="sync-auth-token-field">
-                  <input id="sync-auth-token" type="password" placeholder="GitHub PAT (gist scope)" aria-label="GitHub PAT (gist scope)">
-                </label>
-                <label class="text-field">
-                  <input id="sync-password" type="password" placeholder="Encryption password" aria-label="Encryption password">
-                </label>
-                <div class="button-row">
-                  <button class="btn btn--filled" id="sync-enable-btn" type="button" disabled>Enable Sync</button>
+
+                <div class="section__stack" id="sync-config-body" hidden>
+                  <label class="text-field text-field--compact text-field--wrapping">
+                    <span class="text-field__placeholder" id="sync-remote-placeholder" aria-hidden="true">Gist URL/ID (leave blank with PAT to create private gist)</span>
+                    <input id="sync-remote-url" type="text" placeholder=" " aria-label="Gist URL/ID (leave blank with PAT to create private gist)">
+                  </label>
+                  <label class="text-field text-field--compact" id="sync-gist-filename-field">
+                    <input id="sync-gist-filename" type="text" value="dawngasm-backup.txt" placeholder="Gist filename (dawngasm-backup.txt)" aria-label="Gist filename (dawngasm-backup.txt)">
+                  </label>
+                  <label class="text-field text-field--compact" id="sync-auth-token-field">
+                    <input id="sync-auth-token" type="password" placeholder="GitHub PAT (gist scope)" aria-label="GitHub PAT (gist scope)">
+                  </label>
+                  <label class="text-field text-field--compact">
+                    <input id="sync-password" type="password" placeholder="Encryption password" aria-label="Encryption password">
+                  </label>
+                  <div class="button-row">
+                    <button class="btn btn--filled btn--sm" id="sync-enable-btn" type="button" disabled>Enable Sync</button>
+                  </div>
                 </div>
               </div>
             </section>
 
+            <!-- 6. Encrypted backup -->
             <section class="section">
               <div class="section__head">
-                <span class="section__icon"><span class="icon" data-icon="info"></span></span>
-                <h2 class="section__title">About</h2>
+                <span class="section__icon"><span class="icon" data-icon="lock"></span></span>
+                <div class="section__head-text">
+                  <h2 class="section__title">Encrypted backup</h2>
+                  <p class="section__subtitle">Tracks, history, blocked tags &amp; filters.</p>
+                </div>
+                <div class="segmented" id="backup-mode-tabs" role="tablist" aria-label="Backup mode">
+                  <button class="segmented__btn is-selected" type="button" role="tab" data-backup-tab="export" aria-selected="true">Export</button>
+                  <button class="segmented__btn" type="button" role="tab" data-backup-tab="import" aria-selected="false">Import</button>
+                </div>
               </div>
-              <p class="section__subtitle">Version 2.1.1-debug</p>
+
               <div class="divider"></div>
-              <p class="about-text">A native Material 3 Expressive client for the Dawngasm audio index. Playback and downloads support soundgasm, audiochan, and whyp.</p>
+
+              <div class="section__stack" id="backup-panel-export">
+                <label class="text-field text-field--compact">
+                  <input id="backup-export-password" type="password" placeholder="Backup password" aria-label="Backup password">
+                </label>
+                <div class="button-row">
+                  <button class="btn btn--filled btn--sm" id="backup-save-btn" type="button" disabled>Save file</button>
+                  <button class="btn btn--outlined btn--sm" id="backup-copy-btn" type="button" disabled>Copy text</button>
+                </div>
+              </div>
+
+              <div class="section__stack" id="backup-panel-import" hidden>
+                <label class="text-field text-field--compact text-field--wrapping text-field--multiline">
+                  <span class="text-field__placeholder" aria-hidden="true">Paste DAWNGASM-ENC-V1:... text, link, or file path</span>
+                  <textarea id="backup-import-source" rows="1" placeholder=" " aria-label="Paste DAWNGASM-ENC-V1:... text, link, or file path"></textarea>
+                </label>
+                <label class="text-field text-field--compact">
+                  <input id="backup-import-password" type="password" placeholder="Decryption password" aria-label="Decryption password">
+                </label>
+                <div class="setting-row setting-row--wrap">
+                  <div class="chip-row" id="backup-import-mode">
+                    <button class="filter-chip is-selected" type="button" data-import-mode="merge" aria-pressed="true">Merge</button>
+                    <button class="filter-chip" type="button" data-import-mode="replace" aria-pressed="false">Replace</button>
+                  </div>
+                  <div class="setting-row__actions">
+                    <button class="btn btn--outlined btn--sm" id="backup-choose-file-btn" type="button">Choose file</button>
+                    <button class="btn btn--filled btn--sm" id="backup-import-btn" type="button" disabled>Import</button>
+                  </div>
+                </div>
+              </div>
+
+              <p class="status-note" id="backup-status" hidden></p>
             </section>
           </div>
+
+          <!-- 7. About -->
+          <footer class="about-strip">
+            <span class="section__icon section__icon--sm"><span class="icon" data-icon="info"></span></span>
+            <div class="about-strip__body">
+              <span class="about-strip__title">Dawngasm</span>
+              <span class="about-strip__meta">Version 2.1.1-debug</span>
+            </div>
+          </footer>
         </section>
 
         <!-- Floating Mini Player -->

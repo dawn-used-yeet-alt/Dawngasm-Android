@@ -39,6 +39,8 @@ const ICONS = {
   lock: "M18 8 h-1 V6 c0 -2.76 -2.24 -5 -5 -5 S7 3.24 7 6 v2 H6 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 h12 c1.1 0 2 -0.9 2 -2 V10 c0 -1.1 -0.9 -2 -2 -2 Z M9 6 c0 -1.66 1.34 -3 3 -3 s3 1.34 3 3 v2 H9 V6 Z M18 20 H6 V10 h12 v10 Z M12 17 c1.1 0 2 -0.9 2 -2 s-0.9 -2 -2 -2 s-2 0.9 -2 2 s0.9 2 2 2 Z",
   sync: "M12 4 V1 L8 5 l4 4 V6 c3.31 0 6 2.69 6 6 c0 1.01 -0.25 1.97 -0.7 2.8 l1.46 1.46 C19.54 15.03 20 13.57 20 12 c0 -4.42 -3.58 -8 -8 -8 Z M12 18 c-3.31 0 -6 -2.69 -6 -6 c0 -1.01 0.25 -1.97 0.7 -2.8 L5.24 7.74 C4.46 8.97 4 10.43 4 12 c0 4.42 3.58 8 8 8 v3 l4 -4 l-4 -4 v3 Z",
   info: "M11 7 h2 v2 h-2 Z M11 11 h2 v6 h-2 Z M12 2 C6.48 2 2 6.48 2 12 s4.48 10 10 10 s10 -4.48 10 -10 S17.52 2 12 2 Z M12 20 c-4.41 0 -8 -3.59 -8 -8 s3.59 -8 8 -8 s8 3.59 8 8 s-3.59 8 -8 8 Z",
+  expandMore: "M16.59 8.59 L12 13.17 L7.41 8.59 L6 10 l6 6 l6 -6 l-1.41 -1.41 Z",
+  expandLess: "M12 8 l-6 6 l1.41 1.41 L12 10.83 l4.59 4.58 L18 14 l-6 -6 Z",
   hub: "M21 6.5 c-1.66 0 -3 1.34 -3 3 c0 0.07 0 0.14 0.01 0.21 l-2.03 0.68 c-0.64 -1.21 -1.82 -2.09 -3.22 -2.32 V5.91 C14.04 5.57 15 4.4 15 3 c0 -1.66 -1.34 -3 -3 -3 S9 1.34 9 3 c0 1.4 0.96 2.57 2.25 2.91 v2.16 c-1.4 0.23 -2.58 1.11 -3.22 2.32 L5.99 9.71 C6 9.64 6 9.57 6 9.5 c0 -1.66 -1.34 -3 -3 -3 S0 7.84 0 9.5 s1.34 3 3 3 c1.06 0 1.98 -0.55 2.52 -1.37 l2.03 0.68 c-0.2 1.29 0.17 2.66 1.09 3.69 l-1.41 1.77 C6.85 17.09 6.44 17 6 17 c-1.66 0 -3 1.34 -3 3 s1.34 3 3 3 s3 -1.34 3 -3 c0 -0.68 -0.22 -1.3 -0.6 -1.8 l1.41 -1.77 c1.36 0.76 3.02 0.75 4.37 0 l1.41 1.77 C15.22 18.7 15 19.32 15 20 c0 1.66 1.34 3 3 3 s3 -1.34 3 -3 s-1.34 -3 -3 -3 c-0.44 0 -0.85 0.09 -1.23 0.26 l-1.41 -1.77 c0.93 -1.04 1.29 -2.4 1.09 -3.69 l2.03 -0.68 c0.53 0.82 1.46 1.37 2.52 1.37 c1.66 0 3 -1.34 3 -3 S22.66 6.5 21 6.5 Z M3 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C4 10.05 3.55 10.5 3 10.5 Z M6 21 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C7 20.55 6.55 21 6 21 Z M11 3 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 c0 0.55 -0.45 1 -1 1 S11 3.55 11 3 Z M12 15 c-1.38 0 -2.5 -1.12 -2.5 -2.5 c0 -1.38 1.12 -2.5 2.5 -2.5 s2.5 1.12 2.5 2.5 C14.5 13.88 13.38 15 12 15 Z M18 19 c0.55 0 1 0.45 1 1 c0 0.55 -0.45 1 -1 1 s-1 -0.45 -1 -1 C17 19.45 17.45 19 18 19 Z M21 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C22 10.05 21.55 10.5 21 10.5 Z",
 };
 
@@ -794,12 +796,17 @@ function renderLibrary() {
 
 /* ---------- Settings: blocked tags & controls ---------- */
 
+const BLOCKED_TAGS_COLLAPSED_LIMIT = 8;
 const blockedTagsWrap = document.getElementById("blocked-tags-wrap");
 const blockedTagsEl = document.getElementById("blocked-tags");
+const blockedTagsCount = document.getElementById("blocked-tags-count");
 const blockedTagInput = document.getElementById("blocked-tag-input");
+let blockedTagsExpanded = false;
 
 function renderBlockedTags() {
+  blockedTagsCount.textContent = String(BLOCKED_TAGS.length);
   if (!BLOCKED_TAGS.length) {
+    blockedTagsExpanded = false;
     blockedTagsWrap.innerHTML = `<p class="status-text">No blocked tags</p>`;
     return;
   }
@@ -807,16 +814,41 @@ function renderBlockedTags() {
     blockedTagsWrap.innerHTML = "";
     blockedTagsWrap.appendChild(blockedTagsEl);
   }
-  blockedTagsEl.innerHTML = BLOCKED_TAGS.map(
-    (tag) => `<button class="chip" type="button" data-tag="${esc(tag)}" aria-label="Remove tag ${esc(tag)}">
+  const hasOverflow = BLOCKED_TAGS.length > BLOCKED_TAGS_COLLAPSED_LIMIT;
+  const visibleTags =
+    hasOverflow && !blockedTagsExpanded
+      ? BLOCKED_TAGS.slice(0, BLOCKED_TAGS_COLLAPSED_LIMIT)
+      : BLOCKED_TAGS;
+  const hiddenCount = BLOCKED_TAGS.length - visibleTags.length;
+
+  const chipsMarkup = visibleTags
+    .map(
+      (tag) => `<button class="chip" type="button" data-tag="${esc(tag)}" aria-label="Remove tag ${esc(tag)}">
         ${esc(tag)}
         <span aria-hidden="true">${iconMarkup("close")}</span>
       </button>`,
-  ).join("");
+    )
+    .join("");
+  const toggleMarkup = hasOverflow
+    ? `<button class="chip chip--more" type="button" data-toggle-blocked="true">
+        <span>${blockedTagsExpanded ? "Show less" : "Show more"}</span>
+        <span aria-hidden="true">${iconMarkup(blockedTagsExpanded ? "expandLess" : "expandMore")}</span>
+      </button>`
+    : "";
+  blockedTagsEl.innerHTML = chipsMarkup + toggleMarkup;
 }
 
 blockedTagsWrap.addEventListener("click", (event) => {
-  const chip = event.target.closest(".chip");
+  const toggle = event.target.closest("[data-toggle-blocked]");
+  if (toggle) {
+    blockedTagsExpanded = !blockedTagsExpanded;
+    renderBlockedTags();
+    blockedTagsEl.classList.remove("is-animating");
+    void blockedTagsEl.offsetWidth;
+    blockedTagsEl.classList.add("is-animating");
+    return;
+  }
+  const chip = event.target.closest(".chip[data-tag]");
   if (!chip) return;
   const idx = BLOCKED_TAGS.indexOf(chip.dataset.tag);
   if (idx >= 0) {
@@ -846,15 +878,16 @@ document.getElementById("clear-downloads-btn").addEventListener("click", () => {
 
 /* -- Media session service -- */
 const mediaSessionSwitch = document.getElementById("media-session-switch");
-const mediaSessionStatus = document.getElementById("media-session-status");
+const mediaSessionMeta = document.getElementById("media-session-meta");
 let mediaSessionEnabled = true;
 
 mediaSessionSwitch.addEventListener("click", () => {
   mediaSessionEnabled = !mediaSessionEnabled;
   mediaSessionSwitch.classList.toggle("is-checked", mediaSessionEnabled);
   mediaSessionSwitch.setAttribute("aria-checked", String(mediaSessionEnabled));
-  mediaSessionStatus.textContent = mediaSessionEnabled ? "Enabled" : "Disabled";
-  mediaSessionStatus.classList.toggle("is-active", mediaSessionEnabled);
+  mediaSessionMeta.textContent = mediaSessionEnabled
+    ? "Enabled · Background & lock screen"
+    : "Disabled · Foreground only";
 });
 
 /* -- Theme selector -- */
@@ -867,13 +900,13 @@ themeOptionCards.forEach((card) => {
       const isSelected = option.dataset.appTheme === selected;
       option.classList.toggle("is-selected", isSelected);
       option.setAttribute("aria-pressed", String(isSelected));
-      option.querySelector(".theme-card__badge").hidden = !isSelected;
+      option.querySelector(".theme-tile__badge").hidden = !isSelected;
     });
   });
 });
 
 /* -- Cloudflare clearance sections (hotaudio & audiochan) -- */
-function bindClearanceSection(name, checkLabel) {
+function bindClearanceSection(name) {
   const statusEl = document.getElementById(`${name}-status`);
   const checkBtn = document.getElementById(`${name}-check-btn`);
   const clearBtn = document.getElementById(`${name}-clear-btn`);
@@ -882,7 +915,7 @@ function bindClearanceSection(name, checkLabel) {
   function sync() {
     statusEl.textContent = connected ? "Clearance saved" : "No clearance saved";
     statusEl.classList.toggle("is-active", connected);
-    checkBtn.textContent = connected ? "Check again" : checkLabel;
+    checkBtn.textContent = connected ? "Re-check" : "Verify";
     clearBtn.hidden = !connected;
   }
 
@@ -896,10 +929,13 @@ function bindClearanceSection(name, checkLabel) {
   });
 }
 
-bindClearanceSection("hotaudio", "Open hotaudio check");
-bindClearanceSection("audiochan", "Open audiochan check");
+bindClearanceSection("hotaudio");
+bindClearanceSection("audiochan");
 
 /* -- Encrypted backup -- */
+const backupModeTabs = [...document.querySelectorAll("[data-backup-tab]")];
+const backupPanelExport = document.getElementById("backup-panel-export");
+const backupPanelImport = document.getElementById("backup-panel-import");
 const backupExportPassword = document.getElementById("backup-export-password");
 const backupSaveBtn = document.getElementById("backup-save-btn");
 const backupCopyBtn = document.getElementById("backup-copy-btn");
@@ -910,6 +946,23 @@ const backupChooseFileBtn = document.getElementById("backup-choose-file-btn");
 const backupModeChips = [...document.querySelectorAll("[data-import-mode]")];
 const backupStatusEl = document.getElementById("backup-status");
 let backupImportMode = "merge";
+
+backupModeTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const mode = tab.dataset.backupTab;
+    backupModeTabs.forEach((btn) => {
+      const selected = btn === tab;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-selected", String(selected));
+    });
+    backupPanelExport.hidden = mode !== "export";
+    backupPanelImport.hidden = mode !== "import";
+    const activePanel = mode === "export" ? backupPanelExport : backupPanelImport;
+    activePanel.classList.remove("is-animating");
+    void activePanel.offsetWidth;
+    activePanel.classList.add("is-animating");
+  });
+});
 
 function syncWrappingField(fieldInput) {
   const wrap = fieldInput.closest(".text-field--wrapping");
@@ -928,7 +981,7 @@ backupExportPassword.addEventListener("input", syncBackupButtons);
 backupImportPassword.addEventListener("input", syncBackupButtons);
 backupImportSource.addEventListener("input", () => {
   backupImportSource.style.height = "auto";
-  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 72)}px`;
+  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 64)}px`;
   syncWrappingField(backupImportSource);
   syncBackupButtons();
 });
@@ -967,7 +1020,7 @@ backupImportBtn.addEventListener("click", () => {
 backupChooseFileBtn.addEventListener("click", () => {
   backupImportSource.value = "DAWNGASM-ENC-V1:preview-backup-payload";
   backupImportSource.style.height = "auto";
-  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 72)}px`;
+  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 64)}px`;
   syncWrappingField(backupImportSource);
   syncBackupButtons();
   backupStatusEl.textContent = "Backup file loaded — enter password to import";
@@ -976,6 +1029,8 @@ backupChooseFileBtn.addEventListener("click", () => {
 
 /* -- Cross-device sync -- */
 const syncStatusEl = document.getElementById("sync-status");
+const syncToggleConfigBtn = document.getElementById("sync-toggle-config");
+const syncConfigBody = document.getElementById("sync-config-body");
 const syncBackendChips = [...document.querySelectorAll("[data-sync-backend]")];
 const syncRemotePlaceholder = document.getElementById("sync-remote-placeholder");
 const syncRemoteUrl = document.getElementById("sync-remote-url");
@@ -998,6 +1053,20 @@ const SYNC_BACKEND_LABELS = {
 };
 
 let syncBackend = "GITHUB_GIST";
+let syncConfigOpen = false;
+let syncEnabled = false;
+
+function setSyncConfigOpen(open) {
+  syncConfigOpen = open;
+  syncConfigBody.hidden = !open;
+  if (open) {
+    syncConfigBody.classList.remove("is-animating");
+    void syncConfigBody.offsetWidth;
+    syncConfigBody.classList.add("is-animating");
+  }
+  syncToggleConfigBtn.setAttribute("aria-expanded", String(open));
+  syncToggleConfigBtn.textContent = open ? "Hide" : syncEnabled ? "Configure" : "Set up";
+}
 
 function syncEnableButtonState() {
   const hasPassword = syncPassword.value.length > 0;
@@ -1022,6 +1091,10 @@ function updateSyncBackendUI() {
   syncEnableButtonState();
 }
 
+syncToggleConfigBtn.addEventListener("click", () => {
+  setSyncConfigOpen(!syncConfigOpen);
+});
+
 syncBackendChips.forEach((chip) => {
   chip.addEventListener("click", () => {
     syncBackend = chip.dataset.syncBackend;
@@ -1031,6 +1104,7 @@ syncBackendChips.forEach((chip) => {
       btn.setAttribute("aria-pressed", String(selected));
     });
     updateSyncBackendUI();
+    if (!syncConfigOpen) setSyncConfigOpen(true);
   });
 });
 
@@ -1042,12 +1116,14 @@ syncAuthToken.addEventListener("input", syncEnableButtonState);
 syncPassword.addEventListener("input", syncEnableButtonState);
 
 syncEnableBtn.addEventListener("click", () => {
-  syncStatusEl.textContent = `Enabled (${SYNC_BACKEND_LABELS[syncBackend]})`;
+  syncEnabled = true;
+  syncStatusEl.textContent = `Enabled · ${SYNC_BACKEND_LABELS[syncBackend]}`;
   syncStatusEl.classList.add("is-active");
   syncPassword.value = "";
   syncAuthToken.value = "";
   syncEnableBtn.textContent = "Update & Sync";
   syncEnableButtonState();
+  setSyncConfigOpen(false);
 });
 
 /* ---------- Boot ---------- */
