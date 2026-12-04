@@ -7,15 +7,8 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.CookiesStorage
-import io.ktor.client.plugins.cookies.HttpCookies
-import io.ktor.http.Cookie
-import io.ktor.http.Url
 import io.ktor.serialization.kotlinx.json.json
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -29,7 +22,6 @@ actual object Network {
             "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
     val cookieStorage: CookiesStorage = AcceptAllCookiesStorage()
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -49,9 +41,6 @@ actual object Network {
             engine {
                 preconfigured = client
             }
-            install(HttpCookies) {
-                this.storage = cookieStorage
-            }
             install(ContentNegotiation) {
                 json(TrackJson.json)
             }
@@ -66,30 +55,8 @@ actual object Network {
 
     actual fun syncCookie(url: String, cookieHeader: String) {
         if (cookieHeader.isBlank()) return
-        val httpUrl = url.toHttpUrlOrNull()
-        if (httpUrl != null) {
-            MemoryCookieJar.syncCookie(httpUrl, cookieHeader)
-        }
-        val parsedUrl = runCatching { Url(url) }.getOrNull() ?: return
-        val domain = parsedUrl.host.removePrefix("api.")
-        val parts = cookieHeader.split(';').map { it.trim() }
-        for (part in parts) {
-            if (part.isEmpty() || !part.contains('=')) continue
-            val name = part.substringBefore('=').trim()
-            val value = part.substringAfter('=').trim()
-            if (name.isNotEmpty()) {
-                val cookie = Cookie(
-                    name = name,
-                    value = value,
-                    domain = domain,
-                    path = "/",
-                    secure = true,
-                )
-                scope.launch {
-                    cookieStorage.addCookie(parsedUrl, cookie)
-                }
-            }
-        }
+        val httpUrl = url.toHttpUrlOrNull() ?: return
+        MemoryCookieJar.syncCookie(httpUrl, cookieHeader)
     }
 }
 
@@ -141,6 +108,7 @@ object MemoryCookieJar : CookieJar {
 
     override fun loadForRequest(url: HttpUrl): List<OkCookie> {
         synchronized(cookies) {
+            if (cookies.isEmpty()) return emptyList()
             val now = System.currentTimeMillis()
             cookies.removeAll { it.expiresAt <= now }
             return cookies.filter { it.matches(url) }

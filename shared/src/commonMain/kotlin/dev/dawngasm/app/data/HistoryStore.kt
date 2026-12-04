@@ -29,7 +29,9 @@ class HistoryStore(
 
     private val mutex = Mutex()
     private val entriesById = LinkedHashMap<String, SyncedHistoryEntry>()
+    private val orderedList = ArrayList<SyncedHistoryEntry>()
     private var orderedEntries: List<SyncedHistoryEntry> = emptyList()
+    private var orderedTracks: List<Track> = emptyList()
     private var uncompactedLines = 0
 
     private val ndjson = Json {
@@ -96,7 +98,7 @@ class HistoryStore(
             if (legacyTracks.isNotEmpty()) {
                 runCatching { onLegacyMigrated() }
             }
-            orderedEntries.map { it.track }
+            orderedTracks
         }
     }
 
@@ -113,7 +115,7 @@ class HistoryStore(
             )
             val existed = entriesById.containsKey(clean.id)
             entriesById[clean.id] = entry
-            rebuildOrderedLocked()
+            insertOrderedLocked(entry, existed = existed)
 
             val path = filePathProvider()
             val line = ndjson.encodeToString(
@@ -130,7 +132,7 @@ class HistoryStore(
                 PlatformLog.w("HistoryStore", "Failed to append history log: ${error.message}")
             }
 
-            orderedEntries.map { it.track }
+            orderedTracks
         }
     }
 
@@ -139,7 +141,7 @@ class HistoryStore(
     }
 
     suspend fun tracks(): List<Track> = mutex.withLock {
-        orderedEntries.map { it.track }
+        orderedTracks
     }
 
     suspend fun mergeRemote(remoteEntries: List<SyncedHistoryEntry>): List<Track> =
@@ -162,7 +164,7 @@ class HistoryStore(
                     rebuildOrderedLocked()
                     compactLocked(filePathProvider())
                 }
-                orderedEntries.map { it.track }
+                orderedTracks
             }
         }
 
@@ -183,12 +185,39 @@ class HistoryStore(
                 }
                 rebuildOrderedLocked()
                 compactLocked(filePathProvider())
-                orderedEntries.map { it.track }
+                orderedTracks
             }
         }
 
+    private fun insertOrderedLocked(entry: SyncedHistoryEntry, existed: Boolean) {
+        if (existed) {
+            val idx = orderedList.indexOfFirst { it.id == entry.id }
+            if (idx >= 0) orderedList.removeAt(idx)
+        }
+        if (orderedList.isEmpty() || entry.playedAtMs >= orderedList[0].playedAtMs) {
+            orderedList.add(0, entry)
+        } else {
+            var lo = 0
+            var hi = orderedList.size
+            while (lo < hi) {
+                val mid = (lo + hi) ushr 1
+                if (orderedList[mid].playedAtMs > entry.playedAtMs) {
+                    lo = mid + 1
+                } else {
+                    hi = mid
+                }
+            }
+            orderedList.add(lo, entry)
+        }
+        orderedEntries = orderedList.toList()
+        orderedTracks = orderedList.map { it.track }
+    }
+
     private fun rebuildOrderedLocked() {
-        orderedEntries = entriesById.values.sortedByDescending { it.playedAtMs }
+        orderedList.clear()
+        orderedList.addAll(entriesById.values.sortedByDescending { it.playedAtMs })
+        orderedEntries = orderedList.toList()
+        orderedTracks = orderedList.map { it.track }
     }
 
     private fun compactLocked(path: String) {

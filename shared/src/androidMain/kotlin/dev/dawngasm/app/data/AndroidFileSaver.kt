@@ -3,6 +3,7 @@ package dev.dawngasm.app.data
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
@@ -84,6 +85,19 @@ class AndroidFileSaver(
     }
 
     private fun uniqueName(tree: DocumentFile, desired: String): String {
+        val existingNames = listExistingNames(tree.uri)
+        if (existingNames != null) {
+            if (desired !in existingNames) return desired
+            val base = desired.substringBeforeLast('.', desired)
+            val extension = desired.substringAfterLast('.', "")
+            val suffix = if (extension.isBlank()) "" else ".$extension"
+            var index = 2
+            while (true) {
+                val candidate = "$base ($index)$suffix"
+                if (candidate !in existingNames) return candidate
+                index += 1
+            }
+        }
         if (tree.findFile(desired) == null) return desired
         val base = desired.substringBeforeLast('.', desired)
         val extension = desired.substringAfterLast('.', "")
@@ -95,6 +109,29 @@ class AndroidFileSaver(
             index += 1
         }
     }
+
+    private fun listExistingNames(treeDocUri: Uri): Set<String>? = runCatching {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            treeDocUri,
+            DocumentsContract.getDocumentId(treeDocUri),
+        )
+        val names = HashSet<String>()
+        context.contentResolver.query(
+            childrenUri,
+            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val col = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            if (col >= 0) {
+                while (cursor.moveToNext()) {
+                    cursor.getString(col)?.let { names.add(it) }
+                }
+            }
+        } ?: return null
+        names
+    }.getOrNull()
 
     private fun uniqueFile(folder: File, desired: String): File {
         var candidate = File(folder, desired)

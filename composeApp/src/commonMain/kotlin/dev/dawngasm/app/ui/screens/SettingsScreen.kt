@@ -72,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -597,34 +598,36 @@ private fun BlockedTagsSection(
                         ),
                     ) {
                         blockedTags.forEach { tag ->
-                            val style = LocalDawngasmVisualStyle.current
-                            val chipTrailingIcon: @Composable () -> Unit = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Remove $tag",
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                            if (style.isPrototype) {
-                                InputChip(
-                                    selected = true,
-                                    onClick = { onRemoveBlockedTag(tag) },
-                                    colors = InputChipDefaults.inputChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                                        selectedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    border = null,
-                                    label = { Text(tag) },
-                                    trailingIcon = chipTrailingIcon,
-                                )
-                            } else {
-                                InputChip(
-                                    selected = true,
-                                    onClick = { onRemoveBlockedTag(tag) },
-                                    label = { Text(tag) },
-                                    trailingIcon = chipTrailingIcon,
-                                )
+                            key(tag) {
+                                val style = LocalDawngasmVisualStyle.current
+                                val chipTrailingIcon: @Composable () -> Unit = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Remove $tag",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                if (style.isPrototype) {
+                                    InputChip(
+                                        selected = true,
+                                        onClick = { onRemoveBlockedTag(tag) },
+                                        colors = InputChipDefaults.inputChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                            selectedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                        border = null,
+                                        label = { Text(tag) },
+                                        trailingIcon = chipTrailingIcon,
+                                    )
+                                } else {
+                                    InputChip(
+                                        selected = true,
+                                        onClick = { onRemoveBlockedTag(tag) },
+                                        label = { Text(tag) },
+                                        trailingIcon = chipTrailingIcon,
+                                    )
+                                }
                             }
                         }
                     }

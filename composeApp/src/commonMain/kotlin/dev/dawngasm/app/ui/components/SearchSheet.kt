@@ -59,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -553,7 +552,7 @@ fun SearchSheet(
 
                 val searchInteraction = remember { MutableInteractionSource() }
                 val searchPressed by searchInteraction.collectIsPressedAsState()
-                val searchButtonScale by animateFloatAsState(
+                val searchButtonScale = animateFloatAsState(
                     targetValue = if (searchPressed) 0.95f else 1f,
                     animationSpec = spring(
                         dampingRatio = 0.6f,
@@ -569,7 +568,11 @@ fun SearchSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
-                        .scale(searchButtonScale)
+                        .graphicsLayer {
+                            val s = searchButtonScale.value
+                            scaleX = s
+                            scaleY = s
+                        }
                         .testTag("search_submit"),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(

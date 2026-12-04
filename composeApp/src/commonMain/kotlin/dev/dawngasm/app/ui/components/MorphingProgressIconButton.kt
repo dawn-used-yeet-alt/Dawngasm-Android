@@ -17,10 +17,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,18 +54,22 @@ fun MorphingProgressIconButton(
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val shapeProgress by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
+    val pressed = interactionSource.collectIsPressedAsState()
+    val shapeProgress = animateFloatAsState(
+        targetValue = if (pressed.value) 1f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "Progress button shape",
     )
-    val morph = shapeProgress.coerceIn(0f, 1f)
-    val outerCorner = 23.dp - 12.dp * morph
-    val innerCorner = 19.dp - 12.dp * morph
+    val clipShape = remember(shapeProgress) {
+        RoundedCornerShape(
+            CornerSize { _, density ->
+                with(density) { (23.dp - 12.dp * shapeProgress.value.coerceIn(0f, 1f)).toPx() }
+            },
+        )
+    }
     // Use a single periodic phase so rotation and arc length meet seamlessly
     // at the loop boundary. With a 0.30 maximum change in sweep, both ends of
     // the segment always move forwards (minimum leading-edge speed: 1 - 0.30π).
@@ -81,7 +85,7 @@ fun MorphingProgressIconButton(
     Box(
         modifier = modifier
             .size(46.dp)
-            .clip(RoundedCornerShape(outerCorner))
+            .clip(clipShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
@@ -101,38 +105,48 @@ fun MorphingProgressIconButton(
             val top = centerY - pathHalfSize
             val right = centerX + pathHalfSize
             val bottom = centerY + pathHalfSize
-            val radius = ((right - left) / 2f - 12.dp.toPx() * morph)
-                .coerceIn(0f, (right - left) / 2f)
-            val outline = Path().apply {
-                val diameter = radius * 2f
-                moveTo(centerX, top)
-                lineTo(right - radius, top)
-                arcTo(Rect(right - diameter, top, right, top + diameter), 270f, 90f, false)
-                lineTo(right, bottom - radius)
-                arcTo(Rect(right - diameter, bottom - diameter, right, bottom), 0f, 90f, false)
-                lineTo(left + radius, bottom)
-                arcTo(Rect(left, bottom - diameter, left + diameter, bottom), 90f, 90f, false)
-                lineTo(left, top + radius)
-                arcTo(Rect(left, top, left + diameter, top + diameter), 180f, 90f, false)
-                close()
-            }
-            val measure = PathMeasure().apply { setPath(outline, forceClosed = false) }
+            val maxRadius = (right - left) / 2f
+            val deltaCornerPx = 12.dp.toPx()
+            val outerMaxCornerPx = 23.dp.toPx()
+            val innerMaxCornerPx = 19.dp.toPx()
+            val outline = Path()
+            val measure = PathMeasure()
             val segment = Path()
             val wrapped = Path()
             val progressStroke = Stroke(width = stroke, cap = StrokeCap.Round)
+            var lastMorph = Float.NaN
 
             onDrawBehind {
+                val morph = shapeProgress.value.coerceIn(0f, 1f)
+                if (morph != lastMorph) {
+                    lastMorph = morph
+                    val radius = (maxRadius - deltaCornerPx * morph).coerceIn(0f, maxRadius)
+                    val diameter = radius * 2f
+                    outline.reset()
+                    outline.moveTo(centerX, top)
+                    outline.lineTo(right - radius, top)
+                    outline.arcTo(Rect(right - diameter, top, right, top + diameter), 270f, 90f, false)
+                    outline.lineTo(right, bottom - radius)
+                    outline.arcTo(Rect(right - diameter, bottom - diameter, right, bottom), 0f, 90f, false)
+                    outline.lineTo(left + radius, bottom)
+                    outline.arcTo(Rect(left, bottom - diameter, left + diameter, bottom), 90f, 90f, false)
+                    outline.lineTo(left, top + radius)
+                    outline.arcTo(Rect(left, top, left + diameter, top + diameter), 180f, 90f, false)
+                    outline.close()
+                    measure.setPath(outline, forceClosed = false)
+                }
+
                 val fraction = progress().coerceIn(0f, 1f)
                 drawRoundRect(
                     color = backgroundColor,
-                    cornerRadius = CornerRadius(outerCorner.toPx()),
+                    cornerRadius = CornerRadius(outerMaxCornerPx - deltaCornerPx * morph),
                 )
 
                 drawRoundRect(
                     color = buttonColor,
                     topLeft = Offset(centerX - innerDiameter / 2f, centerY - innerDiameter / 2f),
                     size = Size(innerDiameter, innerDiameter),
-                    cornerRadius = CornerRadius(innerCorner.toPx()),
+                    cornerRadius = CornerRadius(innerMaxCornerPx - deltaCornerPx * morph),
                 )
 
                 segment.reset()

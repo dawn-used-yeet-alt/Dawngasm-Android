@@ -61,7 +61,7 @@ internal object DeflateCodec {
             return byteArrayOf(0x03, 0x00)
         }
 
-        val compressed = compressFixedHuffman(input)
+        val compressed = platformDeflateCompress(input) ?: compressFixedHuffman(input)
         return if (compressed.size <= input.size) {
             compressed
         } else {
@@ -73,6 +73,7 @@ internal object DeflateCodec {
         input: ByteArray,
         maxOutputBytes: Int = DEFAULT_MAX_DECOMPRESSED_BYTES,
     ): ByteArray {
+        platformDeflateDecompress(input, maxOutputBytes)?.let { return it }
         val reader = BitReader(input)
         val out = ByteBuilder()
 

@@ -23,13 +23,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,6 +43,7 @@ import dev.dawngasm.app.ui.components.TrackCard
 import dev.dawngasm.app.ui.components.topCenterlineFadeMask
 import dev.dawngasm.app.ui.theme.Dimens
 import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
+import dev.dawngasm.app.util.Clock
 
 @Composable
 fun LibraryScreen(
@@ -66,7 +67,7 @@ fun LibraryScreen(
 ) {
     val style = LocalDawngasmVisualStyle.current
     val useFloatingTopBar = style.isPrototype && showTabs
-    var isScrolled by remember(selectedSubTab) { mutableStateOf(false) }
+    val isScrolledState = remember(selectedSubTab) { mutableStateOf(false) }
 
     val listContent: @Composable () -> Unit = {
         AnimatedContent(
@@ -100,7 +101,7 @@ fun LibraryScreen(
                     currentTrackId = currentTrackId,
                     useFloatingTopMask = useFloatingTopBar,
                     onScrolledChange = { scrolled ->
-                        if (selectedSubTab == LibrarySubTab.History) isScrolled = scrolled
+                        if (selectedSubTab == LibrarySubTab.History) isScrolledState.value = scrolled
                     },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
@@ -122,7 +123,7 @@ fun LibraryScreen(
                     currentTrackId = currentTrackId,
                     useFloatingTopMask = useFloatingTopBar,
                     onScrolledChange = { scrolled ->
-                        if (selectedSubTab == LibrarySubTab.Saved) isScrolled = scrolled
+                        if (selectedSubTab == LibrarySubTab.Saved) isScrolledState.value = scrolled
                     },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
@@ -144,7 +145,7 @@ fun LibraryScreen(
                     currentTrackId = currentTrackId,
                     useFloatingTopMask = useFloatingTopBar,
                     onScrolledChange = { scrolled ->
-                        if (selectedSubTab == LibrarySubTab.Downloads) isScrolled = scrolled
+                        if (selectedSubTab == LibrarySubTab.Downloads) isScrolledState.value = scrolled
                     },
                     bottomInset = bottomInset,
                     horizontalPadding = horizontalPadding,
@@ -161,10 +162,10 @@ fun LibraryScreen(
                 .testTag("library_screen"),
         ) {
             listContent()
-            PillTabs(
+            FloatingPillTabs(
                 selectedTab = selectedSubTab,
                 onTabSelected = onSubTabSelected,
-                isScrolled = isScrolled,
+                isScrolledProvider = { isScrolledState.value },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(
@@ -229,6 +230,8 @@ private fun TrackList(
     }
 
     val listState = rememberLazyListState()
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val nowSeconds = remember(tracks) { Clock.nowEpochMillis() / 1000L }
     val isScrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
@@ -244,7 +247,11 @@ private fun TrackList(
             .fillMaxSize()
             .then(
                 if (useFloatingTopMask) {
-                    Modifier.topCenterlineFadeMask(fadeStart = 40.dp, fadeEnd = 62.dp)
+                    Modifier.topCenterlineFadeMask(
+                        fadeStart = 40.dp,
+                        fadeEnd = 62.dp,
+                        backgroundColor = backgroundColor,
+                    )
                 } else {
                     Modifier
                 },
@@ -260,6 +267,7 @@ private fun TrackList(
         itemsIndexed(
             items = tracks,
             key = { _, track -> track.id },
+            contentType = { _, _ -> "track" },
         ) { index, track ->
             // groupPosition/groupGap live in HomeScreen.kt (same package).
             val position = groupPosition(index, tracks.size)
@@ -276,8 +284,24 @@ private fun TrackList(
                 showSaveAction = false,
                 showSimilarAction = showSimilarAction,
                 isPlaying = currentTrackId != null && track.id == currentTrackId,
+                nowSeconds = nowSeconds,
             )
             Spacer(modifier = Modifier.height(groupGap(position)))
         }
     }
+}
+
+@Composable
+private fun FloatingPillTabs(
+    selectedTab: LibrarySubTab,
+    onTabSelected: (LibrarySubTab) -> Unit,
+    isScrolledProvider: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    PillTabs(
+        selectedTab = selectedTab,
+        onTabSelected = onTabSelected,
+        isScrolled = isScrolledProvider(),
+        modifier = modifier,
+    )
 }

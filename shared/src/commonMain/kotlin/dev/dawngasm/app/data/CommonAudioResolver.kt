@@ -72,8 +72,17 @@ open class CommonAudioResolver(
         )
 
         if (track.host != AudioHost.HOTAUDIO) {
+            val now = Clock.nowEpochMillis()
             cacheMutex.withLock {
-                cache[track.id] = CacheEntry(resolved, Clock.nowEpochMillis())
+                if (cache.size >= 64) {
+                    val iter = cache.entries.iterator()
+                    while (iter.hasNext()) {
+                        if (now - iter.next().value.createdAt >= CACHE_TTL_MS) {
+                            iter.remove()
+                        }
+                    }
+                }
+                cache[track.id] = CacheEntry(resolved, now)
             }
         }
         return resolved
@@ -131,7 +140,8 @@ open class CommonAudioResolver(
             throw ResolveException("audiochan lookup returned HTTP $status")
         }
 
-        parseAudiochanFileUrl(body)?.let { fileUrl ->
+        val slugObj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+        parseAudiochanFileUrl(slugObj)?.let { fileUrl ->
             return ResolvedAudio(
                 url = fileUrl,
                 headers = browserHeaders(track.pageUrl),
@@ -139,9 +149,9 @@ open class CommonAudioResolver(
             )
         }
 
-        val audioId = parseJsonField(body, "id")
+        val audioId = parseJsonField(slugObj, "id")
             ?: throw ResolveException("audiochan audio id not found")
-        val fileId = parseAudiochanFileId(body)
+        val fileId = parseAudiochanFileId(slugObj)
 
         val verificationMessage = if (clearanceCookie.isNotBlank()) {
             "audiochan verification expired — pass the check again in Settings"
@@ -255,12 +265,17 @@ open class CommonAudioResolver(
                 ?: soundgasmDirect.find(html)?.value
 
         fun parseWhyp(html: String): String? {
-            val unescaped = html
-                .replace("\\u002F", "/")
-                .replace("\\u002f", "/")
-                .replace("\\u0026", "&")
-                .replace("\\/", "/")
-            return whypMp3.find(unescaped)?.value ?: whypFlac.find(unescaped)?.value
+            if (!html.contains("cdn.whyp.it", ignoreCase = true)) return null
+            val target = if ('\\' in html) {
+                html
+                    .replace("\\u002F", "/")
+                    .replace("\\u002f", "/")
+                    .replace("\\u0026", "&")
+                    .replace("\\/", "/")
+            } else {
+                html
+            }
+            return whypMp3.find(target)?.value ?: whypFlac.find(target)?.value
         }
 
         fun parseAudiochanSlug(text: String): String? =
@@ -268,7 +283,12 @@ open class CommonAudioResolver(
 
         /** Reads `audioFile.id` from the audiochan slug response when present. */
         fun parseAudiochanFileId(json: String): String? {
-            val element = runCatching { Json.parseToJsonElement(json) }.getOrNull() ?: return null
+            val rootObj = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+            return parseAudiochanFileId(rootObj)
+        }
+
+        private fun parseAudiochanFileId(rootObj: JsonObject?): String? {
+            if (rootObj == null) return null
             fun from(obj: JsonObject?): String? {
                 val file = obj?.get("audioFile")?.let { runCatching { it.jsonObject }.getOrNull() }
                     ?: obj?.get("audio_file")?.let { runCatching { it.jsonObject }.getOrNull() }
@@ -276,13 +296,17 @@ open class CommonAudioResolver(
                 val id = file["id"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
                 return id?.takeIf { it.isNotBlank() && it != "null" }
             }
-            val rootObj = runCatching { element.jsonObject }.getOrNull() ?: return null
             return from(rootObj) ?: runCatching { from(rootObj["data"]?.jsonObject) }.getOrNull()
         }
 
         /** Reads `audioFile.url` from the audiochan slug response when present. */
         fun parseAudiochanFileUrl(json: String): String? {
-            val element = runCatching { Json.parseToJsonElement(json) }.getOrNull() ?: return null
+            val rootObj = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+            return parseAudiochanFileUrl(rootObj)
+        }
+
+        private fun parseAudiochanFileUrl(rootObj: JsonObject?): String? {
+            if (rootObj == null) return null
             fun from(obj: JsonObject?): String? {
                 val file = obj?.get("audioFile")?.let { runCatching { it.jsonObject }.getOrNull() }
                     ?: obj?.get("audio_file")?.let { runCatching { it.jsonObject }.getOrNull() }
@@ -290,17 +314,20 @@ open class CommonAudioResolver(
                 val url = file["url"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
                 return url?.takeIf { it.isNotBlank() && it != "null" }
             }
-            val rootObj = runCatching { element.jsonObject }.getOrNull() ?: return null
             return from(rootObj) ?: runCatching { from(rootObj["data"]?.jsonObject) }.getOrNull()
         }
 
         fun parseJsonField(json: String, field: String): String? {
-            val element = runCatching { Json.parseToJsonElement(json) }.getOrNull() ?: return null
+            val rootObj = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+            return parseJsonField(rootObj, field)
+        }
+
+        private fun parseJsonField(rootObj: JsonObject?, field: String): String? {
+            if (rootObj == null) return null
             fun value(obj: JsonObject): String? {
                 val prim = obj[field]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
                 return prim?.takeIf { it.isNotBlank() && it != "null" }
             }
-            val rootObj = runCatching { element.jsonObject }.getOrNull() ?: return null
             return value(rootObj) ?: runCatching { rootObj["data"]?.jsonObject?.let(::value) }.getOrNull()
         }
 

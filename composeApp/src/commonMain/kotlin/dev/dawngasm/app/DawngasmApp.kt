@@ -122,13 +122,14 @@ private fun AnimatedContentTransitionScope<NavigationTab>.tabTransition(): Conte
 @Composable
 fun DawngasmApp(
     state: AppUiState,
-    progress: PlaybackProgress,
+    progress: PlaybackProgress = PlaybackProgress(),
     messages: Flow<UiMessage>,
     actions: DawngasmActions,
     settingsPlatform: SettingsPlatformActions,
     appVersion: String,
     commands: Flow<AppCommand> = emptyFlow(),
     isDesktop: Boolean = false,
+    progressProvider: () -> PlaybackProgress = { progress },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val focusRequester = remember { FocusRequester() }
@@ -195,8 +196,9 @@ fun DawngasmApp(
     }
 
     fun seekBy(deltaMs: Long) {
-        val duration = progress.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
-        actions.seekTo((progress.positionMs + deltaMs).coerceIn(0L, duration))
+        val current = progressProvider()
+        val duration = current.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
+        actions.seekTo((current.positionMs + deltaMs).coerceIn(0L, duration))
     }
 
     val updateBusy = state.updater.downloadState is UpdateDownloadState.Downloading ||
@@ -340,7 +342,7 @@ fun DawngasmApp(
                 onClearSearch = actions::clearSearch,
                 onRefresh = actions::refresh,
                 onLoadMore = actions::loadMore,
-                onTrackClick = { actions.play(it, state.tracks) },
+                onTrackClick = { actions.play(it, null) },
                 onToggleSave = actions::toggleSave,
                 onToggleDownload = actions::download,
                 bottomInset = bottomInset,
@@ -545,7 +547,7 @@ fun DawngasmApp(
 
                             MiniPlayer(
                                 player = state.player,
-                                progress = progress,
+                                progressProvider = progressProvider,
                                 isSaved = state.player.currentTrack?.let { it.id in savedIds } == true,
                                 isExpanded = isPlayerExpanded,
                                 onExpandedChange = { isPlayerExpanded = it },
@@ -606,7 +608,7 @@ fun DawngasmApp(
                             // Floats over the content, so the area around the pill is transparent.
                             MiniPlayer(
                                 player = state.player,
-                                progress = progress,
+                                progressProvider = progressProvider,
                                 isSaved = state.player.currentTrack?.let { it.id in savedIds } == true,
                                 isExpanded = isPlayerExpanded,
                                 onExpandedChange = { isPlayerExpanded = it },

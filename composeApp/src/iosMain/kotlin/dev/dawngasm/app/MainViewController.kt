@@ -21,7 +21,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
 ) {
     val presenter = remember { IosAppPresenter() }
     val state by presenter.uiState.collectAsState()
-    val progress by presenter.progress.collectAsState()
+    val progressState = presenter.progress.collectAsState()
 
     var showAudiochanClearance by remember { mutableStateOf(false) }
     var showHotaudioClearance by remember { mutableStateOf(false) }
@@ -92,7 +92,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
             else -> {
                 DawngasmApp(
                     state = state,
-                    progress = progress,
+                    progressProvider = { progressState.value },
                     messages = presenter.messages,
                     actions = presenter,
                     settingsPlatform = settingsPlatform,

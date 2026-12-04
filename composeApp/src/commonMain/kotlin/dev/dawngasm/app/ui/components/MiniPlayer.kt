@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -64,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -85,7 +87,7 @@ import kotlin.math.roundToInt
 @Composable
 fun MiniPlayer(
     player: PlayerUiState,
-    progress: PlaybackProgress,
+    progress: PlaybackProgress = PlaybackProgress(),
     isSaved: Boolean,
     onTogglePlayPause: () -> Unit,
     onToggleSave: () -> Unit,
@@ -95,6 +97,7 @@ fun MiniPlayer(
     isExpanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    progressProvider: () -> PlaybackProgress = { progress },
 ) {
     var internalExpanded by remember { mutableStateOf(false) }
     val expanded = isExpanded ?: internalExpanded
@@ -133,7 +136,7 @@ fun MiniPlayer(
             MiniPlayerBody(
                 track = track,
                 player = player,
-                progress = progress,
+                progressProvider = progressProvider,
                 isSaved = isSaved,
                 isExpanded = expanded,
                 onExpandedChange = setExpanded,
@@ -152,7 +155,7 @@ fun MiniPlayer(
 private fun MiniPlayerBody(
     track: Track,
     player: PlayerUiState,
-    progress: PlaybackProgress,
+    progressProvider: () -> PlaybackProgress,
     isSaved: Boolean,
     isExpanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -169,18 +172,8 @@ private fun MiniPlayerBody(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 40.dp.toPx() }
-    val fraction = if (progress.durationMs > 0) {
-        (progress.positionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction,
-        animationSpec = if (fraction == 0f || isScrubbing) snap() else tween(durationMillis = 500, easing = LinearEasing),
-        label = "miniPlayerProgress",
-    )
 
-    val cornerRadius by animateDpAsState(
+    val cornerRadius = animateDpAsState(
         targetValue = if (isExpanded) Dimens.CardCornerRadiusLarge else Dimens.MiniPlayerHeight / 2,
         animationSpec = spring(
             dampingRatio = 0.6f,
@@ -188,7 +181,13 @@ private fun MiniPlayerBody(
         ),
         label = "miniPlayerCornerRadius",
     )
-    val cardShape = RoundedCornerShape(cornerRadius)
+    val cardShape = remember(cornerRadius) {
+        RoundedCornerShape(
+            CornerSize { _, shapeDensity ->
+                with(shapeDensity) { cornerRadius.value.toPx() }
+            },
+        )
+    }
 
     LaunchedEffect(track.id) {
         dragOffsetY = 0f
@@ -288,22 +287,10 @@ private fun MiniPlayerBody(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val subtitle = buildString {
-                            append(current.displayAuthor)
-                            if (progress.durationMs > 0 && !isExpanded) {
-                                append(" · ")
-                                append(formatDuration(progress.positionMs))
-                                append(" / ")
-                                append(formatDuration(progress.durationMs))
-                            }
-                        }
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 1.dp),
+                        MiniPlayerSubtitle(
+                            displayAuthor = current.displayAuthor,
+                            isExpanded = isExpanded,
+                            progressProvider = progressProvider,
                         )
                     }
                 }
@@ -358,11 +345,12 @@ private fun MiniPlayerBody(
                         )
                     }
 
-                    MorphingProgressIconButton(
-                        progress = { if (isScrubbing) scrubFraction else animatedFraction },
-                        indeterminate = player.isLoading,
-                        onClick = onTogglePlayPause,
-                        enabled = true,
+                    MiniPlayerProgressButton(
+                        progressProvider = progressProvider,
+                        isScrubbing = isScrubbing,
+                        scrubFraction = scrubFraction,
+                        isLoading = player.isLoading,
+                        onTogglePlayPause = onTogglePlayPause,
                         backgroundColor = if (style.isPrototype) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         } else {
@@ -370,7 +358,6 @@ private fun MiniPlayerBody(
                         },
                         progressColor = MaterialTheme.colorScheme.primary,
                         buttonColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("mini_player_play_pause"),
                     ) {
                         AnimatedContent(
                             targetState = player.isPlaying,
@@ -435,86 +422,177 @@ private fun MiniPlayerBody(
                     ),
                 ) + fadeOut(animationSpec = tween(90)),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = Dimens.MiniPlayerStartPadding,
-                            end = Dimens.MiniPlayerStartPadding,
-                            bottom = 12.dp,
-                        ),
-                ) {
-                    val currentFraction = if (isScrubbing) scrubFraction else fraction
-                    val currentPositionMs = if (isScrubbing) {
-                        (scrubFraction * progress.durationMs).toLong().coerceIn(0L, progress.durationMs)
-                    } else {
-                        progress.positionMs
-                    }
+                MiniPlayerExpandedControls(
+                    progressProvider = progressProvider,
+                    isScrubbing = isScrubbing,
+                    scrubFraction = scrubFraction,
+                    onScrubStart = { fraction ->
+                        isScrubbing = true
+                        scrubFraction = fraction
+                    },
+                    onScrubFinish = { targetMs ->
+                        onSeek(targetMs)
+                        isScrubbing = false
+                    },
+                    isPrototype = style.isPrototype,
+                    onDismiss = onDismiss,
+                )
+            }
+        }
+    }
+}
 
-                    val sliderInteractionSource = remember { MutableInteractionSource() }
-                    Slider(
-                        value = currentFraction,
-                        onValueChange = {
-                            isScrubbing = true
-                            scrubFraction = it
-                        },
-                        onValueChangeFinished = {
-                            val targetMs = (scrubFraction * progress.durationMs).toLong().coerceIn(0L, progress.durationMs)
-                            onSeek(targetMs)
-                            isScrubbing = false
-                        },
-                        enabled = progress.durationMs > 0,
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                        interactionSource = sliderInteractionSource,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("mini_player_seek_slider"),
-                    )
+@Composable
+private fun MiniPlayerSubtitle(
+    displayAuthor: String,
+    isExpanded: Boolean,
+    progressProvider: () -> PlaybackProgress,
+) {
+    val subtitle = if (!isExpanded) {
+        val progress = progressProvider()
+        if (progress.durationMs > 0) {
+            "$displayAuthor · ${formatDuration(progress.positionMs)} / ${formatDuration(progress.durationMs)}"
+        } else {
+            displayAuthor
+        }
+    } else {
+        displayAuthor
+    }
+    Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 1.dp),
+    )
+}
 
-                    Row(
+@Composable
+private fun MiniPlayerProgressButton(
+    progressProvider: () -> PlaybackProgress,
+    isScrubbing: Boolean,
+    scrubFraction: Float,
+    isLoading: Boolean,
+    onTogglePlayPause: () -> Unit,
+    backgroundColor: Color,
+    progressColor: Color,
+    buttonColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val progress = progressProvider()
+    val fraction = if (progress.durationMs > 0) {
+        (progress.positionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedFraction = animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = if (fraction == 0f || isScrubbing) snap() else tween(durationMillis = 500, easing = LinearEasing),
+        label = "miniPlayerProgress",
+    )
+    MorphingProgressIconButton(
+        progress = { if (isScrubbing) scrubFraction else animatedFraction.value },
+        indeterminate = isLoading,
+        onClick = onTogglePlayPause,
+        enabled = true,
+        backgroundColor = backgroundColor,
+        progressColor = progressColor,
+        buttonColor = buttonColor,
+        modifier = Modifier.testTag("mini_player_play_pause"),
+        content = content,
+    )
+}
+
+@Composable
+private fun MiniPlayerExpandedControls(
+    progressProvider: () -> PlaybackProgress,
+    isScrubbing: Boolean,
+    scrubFraction: Float,
+    onScrubStart: (Float) -> Unit,
+    onScrubFinish: (Long) -> Unit,
+    isPrototype: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val progress = progressProvider()
+    val fraction = if (progress.durationMs > 0) {
+        (progress.positionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = Dimens.MiniPlayerStartPadding,
+                end = Dimens.MiniPlayerStartPadding,
+                bottom = 12.dp,
+            ),
+    ) {
+        val currentFraction = if (isScrubbing) scrubFraction else fraction
+        val currentPositionMs = if (isScrubbing) {
+            (scrubFraction * progress.durationMs).toLong().coerceIn(0L, progress.durationMs)
+        } else {
+            progress.positionMs
+        }
+
+        val sliderInteractionSource = remember { MutableInteractionSource() }
+        Slider(
+            value = currentFraction,
+            onValueChange = onScrubStart,
+            onValueChangeFinished = {
+                val targetMs = (scrubFraction * progress.durationMs).toLong().coerceIn(0L, progress.durationMs)
+                onScrubFinish(targetMs)
+            },
+            enabled = progress.durationMs > 0,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+            interactionSource = sliderInteractionSource,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("mini_player_seek_slider"),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .offset(y = (-6).dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatDuration(currentPositionMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = if (progress.durationMs > 0) formatDuration(progress.durationMs) else "0:00",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (isPrototype) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp)
-                            .offset(y = (-6).dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .testTag("mini_player_dismiss"),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = formatDuration(currentPositionMs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Dismiss player",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = if (progress.durationMs > 0) formatDuration(progress.durationMs) else "0:00",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (style.isPrototype) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .clickable(role = Role.Button, onClick = onDismiss)
-                                        .testTag("mini_player_dismiss"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Dismiss player",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }

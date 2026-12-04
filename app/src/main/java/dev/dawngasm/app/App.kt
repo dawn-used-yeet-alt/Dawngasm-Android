@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -19,6 +20,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.platform.SettingsPlatformActions
 import dev.dawngasm.app.ui.theme.DawngasmTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Android host for the shared Compose Multiplatform UI. It adapts the existing
@@ -28,10 +32,11 @@ import dev.dawngasm.app.ui.theme.DawngasmTheme
 @Composable
 fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val progressState = viewModel.progress.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val prefs = remember(context) { AppPreferences(context) }
 
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -57,13 +62,17 @@ fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
             pending.second(Result.failure(IllegalStateException("Export cancelled")))
             return@rememberLauncherForActivityResult
         }
-        val result = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(pending.first.encodeToByteArray())
-            } ?: error("Could not open file for writing")
-            "Encrypted backup saved"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(pending.first.encodeToByteArray())
+                    } ?: error("Could not open file for writing")
+                    "Encrypted backup saved"
+                }
+            }
+            pending.second(result)
         }
-        pending.second(result)
     }
 
     val importBackupLauncher = rememberLauncherForActivityResult(
@@ -76,12 +85,16 @@ fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
             callback(Result.failure(IllegalStateException("Import cancelled")))
             return@rememberLauncherForActivityResult
         }
-        val result = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                input.readBytes().decodeToString()
-            } ?: error("Could not read selected file")
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        input.readBytes().decodeToString()
+                    } ?: error("Could not read selected file")
+                }
+            }
+            callback(result)
         }
-        callback(result)
     }
 
     val folderPicker = rememberLauncherForActivityResult(
@@ -163,7 +176,7 @@ fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
     DawngasmTheme(theme = state.theme) {
         DawngasmApp(
             state = state,
-            progress = progress,
+            progressProvider = { progressState.value },
             messages = viewModel.messages,
             actions = viewModel,
             settingsPlatform = settingsPlatform,

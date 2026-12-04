@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.model.Track
 import dev.dawngasm.app.ui.theme.Dimens
 import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
+import dev.dawngasm.app.util.Clock
 import dev.dawngasm.app.util.compactScore
 import dev.dawngasm.app.util.relativeTime
 
@@ -82,13 +85,14 @@ fun TrackCard(
     showSimilarAction: Boolean = false,
     isPlaying: Boolean = false,
     onSimilarClick: () -> Unit = {},
+    nowSeconds: Long = Clock.nowEpochMillis() / 1000L,
 ) {
     val style = LocalDawngasmVisualStyle.current
     var isExpanded by rememberSaveable(track.id) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -96,7 +100,7 @@ fun TrackCard(
         ),
         label = "cardPressScale",
     )
-    val heartScale by animateFloatAsState(
+    val heartScale = animateFloatAsState(
         targetValue = if (isSaved) 1.12f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -104,7 +108,7 @@ fun TrackCard(
         ),
         label = "heartScale",
     )
-    val expandProgress by animateFloatAsState(
+    val expandProgress = animateFloatAsState(
         targetValue = if (isExpanded) 1f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
@@ -112,7 +116,6 @@ fun TrackCard(
         ),
         label = "trackCardExpandProgress",
     )
-    val clampedProgress = expandProgress.coerceIn(0f, 1f)
 
     val shape = ExpressiveCardShapes.forPosition(cardPosition)
 
@@ -125,7 +128,11 @@ fun TrackCard(
                     stiffness = 900f,
                 ),
             )
-            .scale(scale)
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(shape)
             .combinedClickable(
                 interactionSource = interaction,
@@ -203,7 +210,9 @@ fun TrackCard(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     if (style.isPrototype) {
-                        val age = relativeTime(track.createdUtc)
+                        val age = remember(track.createdUtc, nowSeconds) {
+                            relativeTime(track.createdUtc, nowSeconds)
+                        }
                         val metaText = remember(track.displayAuthor, age, track.score, style) {
                             buildAnnotatedString {
                                 withStyle(
@@ -226,13 +235,16 @@ fun TrackCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else {
-                        Text(
-                            text = buildString {
+                        val metaText = remember(track.displayAuthor, track.createdUtc, track.score, nowSeconds) {
+                            buildString {
                                 append(track.displayAuthor)
-                                val age = relativeTime(track.createdUtc)
+                                val age = relativeTime(track.createdUtc, nowSeconds)
                                 if (age.isNotBlank()) append(" · $age")
                                 if (track.score > 0) append(" · ${compactScore(track.score)}")
-                            },
+                            }
+                        }
+                        Text(
+                            text = metaText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -244,7 +256,7 @@ fun TrackCard(
 
             TrackCardActions(
                 isExpanded = isExpanded,
-                clampedProgress = clampedProgress,
+                expandProgress = expandProgress,
                 showSaveAction = showSaveAction,
                 isSaved = isSaved,
                 heartScale = heartScale,
@@ -263,10 +275,10 @@ fun TrackCard(
 @Composable
 private fun TrackCardActions(
     isExpanded: Boolean,
-    clampedProgress: Float,
+    expandProgress: State<Float>,
     showSaveAction: Boolean,
     isSaved: Boolean,
-    heartScale: Float,
+    heartScale: State<Float>,
     onToggleSave: () -> Unit,
     isDownloaded: Boolean,
     isDownloading: Boolean,
@@ -275,6 +287,7 @@ private fun TrackCardActions(
     onSimilarClick: () -> Unit,
     trackId: String,
 ) {
+    val clampedProgress = expandProgress.value.coerceIn(0f, 1f)
     val buttonSize = 48.dp
     val alwaysShowSimilar = showSimilarAction
 
@@ -290,48 +303,19 @@ private fun TrackCardActions(
         else -> buttonSize * (1f + clampedProgress)
     }
 
-    val heartTint by animateColorAsState(
-        targetValue = if (isSaved) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(160),
-        label = "heartTint",
-    )
-
-    val downloadTint by animateColorAsState(
-        targetValue = if (isDownloaded || isDownloading) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(160),
-        label = "downloadTint",
-    )
-
     Box(
         modifier = Modifier.size(width = containerWidth, height = containerHeight),
     ) {
         if (showSaveAction) {
-            IconButton(
-                onClick = onToggleSave,
+            SaveActionButton(
+                isSaved = isSaved,
+                heartScale = heartScale,
+                onToggleSave = onToggleSave,
+                trackId = trackId,
                 modifier = Modifier
                     .offset(x = 0.dp, y = 0.dp)
-                    .size(buttonSize)
-                    .testTag("save_track_$trackId"),
-            ) {
-                Icon(
-                    imageVector = if (isSaved) {
-                        Icons.Filled.Favorite
-                    } else {
-                        Icons.Outlined.FavoriteBorder
-                    },
-                    contentDescription = if (isSaved) "Saved" else "Save",
-                    tint = heartTint,
-                    modifier = Modifier.scale(heartScale),
-                )
-            }
+                    .size(buttonSize),
+            )
         }
 
         val downloadOffsetX = when {
@@ -347,32 +331,15 @@ private fun TrackCardActions(
             0.dp
         }
 
-        IconButton(
-            onClick = onToggleDownload,
-            enabled = !isDownloading,
+        DownloadActionButton(
+            isDownloaded = isDownloaded,
+            isDownloading = isDownloading,
+            onToggleDownload = onToggleDownload,
+            trackId = trackId,
             modifier = Modifier
                 .offset(x = downloadOffsetX, y = downloadOffsetY)
-                .size(buttonSize)
-                .testTag("download_track_$trackId"),
-        ) {
-            if (isDownloading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(21.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = if (isDownloaded) {
-                        Icons.Outlined.DownloadDone
-                    } else {
-                        Icons.Outlined.Download
-                    },
-                    contentDescription = if (isDownloaded) "Downloaded" else "Download",
-                    tint = downloadTint,
-                )
-            }
-        }
+                .size(buttonSize),
+        )
 
         val similarOffsetX = if (alwaysShowSimilar) {
             buttonSize * (if (showSaveAction) 2 else 1)
@@ -411,12 +378,107 @@ private fun TrackCardActions(
     }
 }
 
+@Composable
+private fun SaveActionButton(
+    isSaved: Boolean,
+    heartScale: State<Float>,
+    onToggleSave: () -> Unit,
+    trackId: String,
+    modifier: Modifier = Modifier,
+) {
+    val heartTint by animateColorAsState(
+        targetValue = if (isSaved) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(160),
+        label = "heartTint",
+    )
+    IconButton(
+        onClick = onToggleSave,
+        modifier = modifier.testTag("save_track_$trackId"),
+    ) {
+        Icon(
+            imageVector = if (isSaved) {
+                Icons.Filled.Favorite
+            } else {
+                Icons.Outlined.FavoriteBorder
+            },
+            contentDescription = if (isSaved) "Saved" else "Save",
+            tint = heartTint,
+            modifier = Modifier.graphicsLayer {
+                val s = heartScale.value
+                scaleX = s
+                scaleY = s
+            },
+        )
+    }
+}
+
+@Composable
+private fun DownloadActionButton(
+    isDownloaded: Boolean,
+    isDownloading: Boolean,
+    onToggleDownload: () -> Unit,
+    trackId: String,
+    modifier: Modifier = Modifier,
+) {
+    val downloadTint by animateColorAsState(
+        targetValue = if (isDownloaded || isDownloading) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(160),
+        label = "downloadTint",
+    )
+    IconButton(
+        onClick = onToggleDownload,
+        enabled = !isDownloading,
+        modifier = modifier.testTag("download_track_$trackId"),
+    ) {
+        if (isDownloading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(21.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Icon(
+                imageVector = if (isDownloaded) {
+                    Icons.Outlined.DownloadDone
+                } else {
+                    Icons.Outlined.Download
+                },
+                contentDescription = if (isDownloaded) "Downloaded" else "Download",
+                tint = downloadTint,
+            )
+        }
+    }
+}
+
 /** A soft skeleton used while the first feed page is loading. */
 @Composable
 fun TrackSkeleton(
     modifier: Modifier = Modifier,
     cardPosition: CardGroupPosition = CardGroupPosition.Standalone,
+    shimmerAlpha: (() -> Float)? = null,
 ) {
+    val alphaProvider = shimmerAlpha ?: run {
+        val transition = rememberInfiniteTransition(label = "skeletonShimmer")
+        val alpha = transition.animateFloat(
+            initialValue = 0.16f,
+            targetValue = 0.42f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "skeletonAlpha",
+        )
+        { alpha.value }
+    }
+    val barColor = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveCardShapes.forPosition(cardPosition),
@@ -430,30 +492,27 @@ fun TrackSkeleton(
                 bottom = 18.dp,
             ),
         ) {
-            SkeletonBar(widthFraction = 0.72f, height = 16.dp)
+            SkeletonBar(widthFraction = 0.72f, height = 16.dp, color = barColor, alphaProvider = alphaProvider)
             Spacer(modifier = Modifier.size(9.dp))
-            SkeletonBar(widthFraction = 0.42f, height = 11.dp)
+            SkeletonBar(widthFraction = 0.42f, height = 11.dp, color = barColor, alphaProvider = alphaProvider)
         }
     }
 }
 
 @Composable
-private fun SkeletonBar(widthFraction: Float, height: androidx.compose.ui.unit.Dp) {
-    val transition = rememberInfiniteTransition(label = "skeletonShimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.16f,
-        targetValue = 0.42f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "skeletonAlpha",
-    )
-    Surface(
+private fun SkeletonBar(
+    widthFraction: Float,
+    height: androidx.compose.ui.unit.Dp,
+    color: Color,
+    alphaProvider: () -> Float,
+) {
+    Box(
         modifier = Modifier
             .fillMaxWidth(widthFraction)
-            .height(height),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
-    ) {}
+            .height(height)
+            .clip(CircleShape)
+            .drawBehind {
+                drawRect(color = color, alpha = alphaProvider())
+            },
+    )
 }
