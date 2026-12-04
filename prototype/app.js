@@ -34,6 +34,11 @@ const ICONS = {
   smartphone: "M17 1.01 L7 1 c-1.1 0 -2 0.9 -2 2 v18 c0 1.1 0.9 2 2 2 h10 c1.1 0 2 -0.9 2 -2 V3 c0 -1.1 -0.9 -1.99 -2 -1.99 Z M17 19 H7 V5 h10 v14 Z",
   desktop: "M20 18 c1.1 0 1.99 -0.9 1.99 -2 L22 6 c0 -1.1 -0.9 -2 -2 -2 H4 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 H0 v2 h24 v-2 h-4 Z M4 6 h16 v10 H4 V6 Z",
   palette: "M12 3 c-4.97 0 -9 4.03 -9 9 s4.03 9 9 9 c0.83 0 1.5 -0.67 1.5 -1.5 c0 -0.39 -0.15 -0.74 -0.39 -1.01 c-0.23 -0.26 -0.38 -0.61 -0.38 -0.99 c0 -0.83 0.67 -1.5 1.5 -1.5 H16 c2.76 0 5 -2.24 5 -5 c0 -4.42 -4.03 -8 -9 -8 Z M6.5 12 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S5.67 9 6.5 9 S8 9.67 8 10.5 S7.33 12 6.5 12 Z M9.5 8 C8.67 8 8 7.33 8 6.5 S8.67 5 9.5 5 S11 5.67 11 6.5 S10.33 8 9.5 8 Z M14.5 8 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S13.67 5 14.5 5 S16 5.67 16 6.5 S15.33 8 14.5 8 Z M17.5 12 c-0.83 0 -1.5 -0.67 -1.5 -1.5 S16.67 9 17.5 9 S19 9.67 19 10.5 S18.33 12 17.5 12 Z",
+  radio: "M3.24 6.15 C2.51 6.43 2 7.17 2 8 v12 c0 1.1 0.89 2 2 2 h16 c1.11 0 2 -0.9 2 -2 V8 c0 -1.11 -0.89 -2 -2 -2 H8.3 l8.26 -3.34 L15.88 1 L3.24 6.15 Z M7 20 c-1.66 0 -3 -1.34 -3 -3 s1.34 -3 3 -3 s3 1.34 3 3 s-1.34 3 -3 3 Z M20 12 h-2 v-2 h-2 v2 H4 V8 h16 v4 Z",
+  language: "M11.99 2 C6.47 2 2 6.48 2 12 s4.47 10 9.99 10 C17.52 22 22 17.52 22 12 S17.52 2 11.99 2 Z M18.92 8 h-2.95 c-0.32 -1.25 -0.78 -2.45 -1.38 -3.56 c1.84 0.63 3.37 1.91 4.33 3.56 Z M12 4.04 c0.83 1.2 1.48 2.53 1.91 3.96 h-3.82 c0.43 -1.43 1.08 -2.76 1.91 -3.96 Z M4.26 14 C4.1 13.36 4 12.69 4 12 s0.1 -1.36 0.26 -2 h3.38 c-0.08 0.66 -0.14 1.32 -0.14 2 c0 0.68 0.06 1.34 0.14 2 H4.26 Z M5.08 16 h2.95 c0.32 1.25 0.78 2.45 1.38 3.56 c-1.84 -0.63 -3.37 -1.9 -4.33 -3.56 Z M8.03 8 H5.08 c0.96 -1.66 2.49 -2.93 4.33 -3.56 C8.81 5.55 8.35 6.75 8.03 8 Z M12 19.96 c-0.83 -1.2 -1.48 -2.53 -1.91 -3.96 h3.82 c-0.43 1.43 -1.08 2.76 -1.91 3.96 Z M14.34 14 H9.66 c-0.09 -0.66 -0.16 -1.32 -0.16 -2 c0 -0.68 0.07 -1.35 0.16 -2 h4.68 c0.09 0.65 0.16 1.32 0.16 2 c0 0.68 -0.07 1.34 -0.16 2 Z M14.59 19.56 c0.6 -1.11 1.06 -2.31 1.38 -3.56 h2.95 c-0.96 1.65 -2.49 2.93 -4.33 3.56 Z M16.36 14 c0.08 -0.66 0.14 -1.32 0.14 -2 c0 -0.68 -0.06 -1.34 -0.14 -2 h3.38 c0.16 0.64 0.26 1.31 0.26 2 s-0.1 1.36 -0.26 2 h-3.38 Z",
+  lock: "M18 8 h-1 V6 c0 -2.76 -2.24 -5 -5 -5 S7 3.24 7 6 v2 H6 c-1.1 0 -2 0.9 -2 2 v10 c0 1.1 0.9 2 2 2 h12 c1.1 0 2 -0.9 2 -2 V10 c0 -1.1 -0.9 -2 -2 -2 Z M9 6 c0 -1.66 1.34 -3 3 -3 s3 1.34 3 3 v2 H9 V6 Z M18 20 H6 V10 h12 v10 Z M12 17 c1.1 0 2 -0.9 2 -2 s-0.9 -2 -2 -2 s-2 0.9 -2 2 s0.9 2 2 2 Z",
+  sync: "M12 4 V1 L8 5 l4 4 V6 c3.31 0 6 2.69 6 6 c0 1.01 -0.25 1.97 -0.7 2.8 l1.46 1.46 C19.54 15.03 20 13.57 20 12 c0 -4.42 -3.58 -8 -8 -8 Z M12 18 c-3.31 0 -6 -2.69 -6 -6 c0 -1.01 0.25 -1.97 0.7 -2.8 L5.24 7.74 C4.46 8.97 4 10.43 4 12 c0 4.42 3.58 8 8 8 v3 l4 -4 l-4 -4 v3 Z",
+  info: "M11 7 h2 v2 h-2 Z M11 11 h2 v6 h-2 Z M12 2 C6.48 2 2 6.48 2 12 s4.48 10 10 10 s10 -4.48 10 -10 S17.52 2 12 2 Z M12 20 c-4.41 0 -8 -3.59 -8 -8 s3.59 -8 8 -8 s8 3.59 8 8 s-3.59 8 -8 8 Z",
   hub: "M21 6.5 c-1.66 0 -3 1.34 -3 3 c0 0.07 0 0.14 0.01 0.21 l-2.03 0.68 c-0.64 -1.21 -1.82 -2.09 -3.22 -2.32 V5.91 C14.04 5.57 15 4.4 15 3 c0 -1.66 -1.34 -3 -3 -3 S9 1.34 9 3 c0 1.4 0.96 2.57 2.25 2.91 v2.16 c-1.4 0.23 -2.58 1.11 -3.22 2.32 L5.99 9.71 C6 9.64 6 9.57 6 9.5 c0 -1.66 -1.34 -3 -3 -3 S0 7.84 0 9.5 s1.34 3 3 3 c1.06 0 1.98 -0.55 2.52 -1.37 l2.03 0.68 c-0.2 1.29 0.17 2.66 1.09 3.69 l-1.41 1.77 C6.85 17.09 6.44 17 6 17 c-1.66 0 -3 1.34 -3 3 s1.34 3 3 3 s3 -1.34 3 -3 c0 -0.68 -0.22 -1.3 -0.6 -1.8 l1.41 -1.77 c1.36 0.76 3.02 0.75 4.37 0 l1.41 1.77 C15.22 18.7 15 19.32 15 20 c0 1.66 1.34 3 3 3 s3 -1.34 3 -3 s-1.34 -3 -3 -3 c-0.44 0 -0.85 0.09 -1.23 0.26 l-1.41 -1.77 c0.93 -1.04 1.29 -2.4 1.09 -3.69 l2.03 -0.68 c0.53 0.82 1.46 1.37 2.52 1.37 c1.66 0 3 -1.34 3 -3 S22.66 6.5 21 6.5 Z M3 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C4 10.05 3.55 10.5 3 10.5 Z M6 21 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C7 20.55 6.55 21 6 21 Z M11 3 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 c0 0.55 -0.45 1 -1 1 S11 3.55 11 3 Z M12 15 c-1.38 0 -2.5 -1.12 -2.5 -2.5 c0 -1.38 1.12 -2.5 2.5 -2.5 s2.5 1.12 2.5 2.5 C14.5 13.88 13.38 15 12 15 Z M18 19 c0.55 0 1 0.45 1 1 c0 0.55 -0.45 1 -1 1 s-1 -0.45 -1 -1 C17 19.45 17.45 19 18 19 Z M21 10.5 c-0.55 0 -1 -0.45 -1 -1 c0 -0.55 0.45 -1 1 -1 s1 0.45 1 1 C22 10.05 21.55 10.5 21 10.5 Z",
 };
 
@@ -787,12 +792,21 @@ function renderLibrary() {
   syncListTopbar(libraryList);
 }
 
-/* ---------- Settings: blocked tags ---------- */
+/* ---------- Settings: blocked tags & controls ---------- */
 
+const blockedTagsWrap = document.getElementById("blocked-tags-wrap");
 const blockedTagsEl = document.getElementById("blocked-tags");
 const blockedTagInput = document.getElementById("blocked-tag-input");
 
 function renderBlockedTags() {
+  if (!BLOCKED_TAGS.length) {
+    blockedTagsWrap.innerHTML = `<p class="status-text">No blocked tags</p>`;
+    return;
+  }
+  if (!blockedTagsWrap.contains(blockedTagsEl)) {
+    blockedTagsWrap.innerHTML = "";
+    blockedTagsWrap.appendChild(blockedTagsEl);
+  }
   blockedTagsEl.innerHTML = BLOCKED_TAGS.map(
     (tag) => `<button class="chip" type="button" data-tag="${esc(tag)}" aria-label="Remove tag ${esc(tag)}">
         ${esc(tag)}
@@ -801,7 +815,7 @@ function renderBlockedTags() {
   ).join("");
 }
 
-blockedTagsEl.addEventListener("click", (event) => {
+blockedTagsWrap.addEventListener("click", (event) => {
   const chip = event.target.closest(".chip");
   if (!chip) return;
   const idx = BLOCKED_TAGS.indexOf(chip.dataset.tag);
@@ -820,6 +834,220 @@ blockedTagInput.addEventListener("keydown", (event) => {
     renderBlockedTags();
   }
   blockedTagInput.value = "";
+});
+
+/* -- Downloaded entries -- */
+document.getElementById("clear-downloads-btn").addEventListener("click", () => {
+  DOWNLOADS.length = 0;
+  if (activeScreen === "library" && activeLibraryTab === "downloads") {
+    renderLibrary();
+  }
+});
+
+/* -- Media session service -- */
+const mediaSessionSwitch = document.getElementById("media-session-switch");
+const mediaSessionStatus = document.getElementById("media-session-status");
+let mediaSessionEnabled = true;
+
+mediaSessionSwitch.addEventListener("click", () => {
+  mediaSessionEnabled = !mediaSessionEnabled;
+  mediaSessionSwitch.classList.toggle("is-checked", mediaSessionEnabled);
+  mediaSessionSwitch.setAttribute("aria-checked", String(mediaSessionEnabled));
+  mediaSessionStatus.textContent = mediaSessionEnabled ? "Enabled" : "Disabled";
+  mediaSessionStatus.classList.toggle("is-active", mediaSessionEnabled);
+});
+
+/* -- Theme selector -- */
+const themeOptionCards = [...document.querySelectorAll("[data-app-theme]")];
+
+themeOptionCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    const selected = card.dataset.appTheme;
+    themeOptionCards.forEach((option) => {
+      const isSelected = option.dataset.appTheme === selected;
+      option.classList.toggle("is-selected", isSelected);
+      option.setAttribute("aria-pressed", String(isSelected));
+      option.querySelector(".theme-card__badge").hidden = !isSelected;
+    });
+  });
+});
+
+/* -- Cloudflare clearance sections (hotaudio & audiochan) -- */
+function bindClearanceSection(name, checkLabel) {
+  const statusEl = document.getElementById(`${name}-status`);
+  const checkBtn = document.getElementById(`${name}-check-btn`);
+  const clearBtn = document.getElementById(`${name}-clear-btn`);
+  let connected = false;
+
+  function sync() {
+    statusEl.textContent = connected ? "Clearance saved" : "No clearance saved";
+    statusEl.classList.toggle("is-active", connected);
+    checkBtn.textContent = connected ? "Check again" : checkLabel;
+    clearBtn.hidden = !connected;
+  }
+
+  checkBtn.addEventListener("click", () => {
+    connected = true;
+    sync();
+  });
+  clearBtn.addEventListener("click", () => {
+    connected = false;
+    sync();
+  });
+}
+
+bindClearanceSection("hotaudio", "Open hotaudio check");
+bindClearanceSection("audiochan", "Open audiochan check");
+
+/* -- Encrypted backup -- */
+const backupExportPassword = document.getElementById("backup-export-password");
+const backupSaveBtn = document.getElementById("backup-save-btn");
+const backupCopyBtn = document.getElementById("backup-copy-btn");
+const backupImportSource = document.getElementById("backup-import-source");
+const backupImportPassword = document.getElementById("backup-import-password");
+const backupImportBtn = document.getElementById("backup-import-btn");
+const backupChooseFileBtn = document.getElementById("backup-choose-file-btn");
+const backupModeChips = [...document.querySelectorAll("[data-import-mode]")];
+const backupStatusEl = document.getElementById("backup-status");
+let backupImportMode = "merge";
+
+function syncWrappingField(fieldInput) {
+  const wrap = fieldInput.closest(".text-field--wrapping");
+  if (wrap) wrap.classList.toggle("has-value", fieldInput.value !== "");
+}
+
+function syncBackupButtons() {
+  const canExport = backupExportPassword.value.length > 0;
+  backupSaveBtn.disabled = !canExport;
+  backupCopyBtn.disabled = !canExport;
+  backupImportBtn.disabled =
+    backupImportSource.value.trim().length === 0 || backupImportPassword.value.length === 0;
+}
+
+backupExportPassword.addEventListener("input", syncBackupButtons);
+backupImportPassword.addEventListener("input", syncBackupButtons);
+backupImportSource.addEventListener("input", () => {
+  backupImportSource.style.height = "auto";
+  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 72)}px`;
+  syncWrappingField(backupImportSource);
+  syncBackupButtons();
+});
+
+backupModeChips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    backupImportMode = chip.dataset.importMode;
+    backupModeChips.forEach((btn) => {
+      const selected = btn === chip;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
+  });
+});
+
+backupCopyBtn.addEventListener("click", () => {
+  backupStatusEl.textContent = "Encrypted backup copied to clipboard";
+  backupStatusEl.hidden = false;
+});
+
+backupSaveBtn.addEventListener("click", () => {
+  backupStatusEl.textContent = "Backup saved";
+  backupStatusEl.hidden = false;
+});
+
+backupImportBtn.addEventListener("click", () => {
+  backupStatusEl.textContent = `Backup imported (${backupImportMode})`;
+  backupStatusEl.hidden = false;
+  backupImportSource.value = "";
+  backupImportSource.style.height = "auto";
+  backupImportPassword.value = "";
+  syncWrappingField(backupImportSource);
+  syncBackupButtons();
+});
+
+backupChooseFileBtn.addEventListener("click", () => {
+  backupImportSource.value = "DAWNGASM-ENC-V1:preview-backup-payload";
+  backupImportSource.style.height = "auto";
+  backupImportSource.style.height = `${Math.min(backupImportSource.scrollHeight, 72)}px`;
+  syncWrappingField(backupImportSource);
+  syncBackupButtons();
+  backupStatusEl.textContent = "Backup file loaded — enter password to import";
+  backupStatusEl.hidden = false;
+});
+
+/* -- Cross-device sync -- */
+const syncStatusEl = document.getElementById("sync-status");
+const syncBackendChips = [...document.querySelectorAll("[data-sync-backend]")];
+const syncRemotePlaceholder = document.getElementById("sync-remote-placeholder");
+const syncRemoteUrl = document.getElementById("sync-remote-url");
+const syncGistFilenameField = document.getElementById("sync-gist-filename-field");
+const syncAuthTokenField = document.getElementById("sync-auth-token-field");
+const syncAuthToken = document.getElementById("sync-auth-token");
+const syncPassword = document.getElementById("sync-password");
+const syncEnableBtn = document.getElementById("sync-enable-btn");
+
+const SYNC_BACKEND_PLACEHOLDERS = {
+  GITHUB_GIST: "Gist URL/ID (leave blank with PAT to create private gist)",
+  HTTP: "https://server.example/dawngasm.txt",
+  READ_ONLY_LINK: "https://... or GitHub Gist/blob URL",
+};
+
+const SYNC_BACKEND_LABELS = {
+  GITHUB_GIST: "GitHub Gist",
+  HTTP: "HTTP / WebDAV",
+  READ_ONLY_LINK: "Read-only link",
+};
+
+let syncBackend = "GITHUB_GIST";
+
+function syncEnableButtonState() {
+  const hasPassword = syncPassword.value.length > 0;
+  const hasEndpoint =
+    syncRemoteUrl.value.trim().length > 0 ||
+    (syncBackend === "GITHUB_GIST" && syncAuthToken.value.trim().length > 0);
+  syncEnableBtn.disabled = !(hasPassword && hasEndpoint);
+}
+
+function updateSyncBackendUI() {
+  const placeholder = SYNC_BACKEND_PLACEHOLDERS[syncBackend];
+  syncRemotePlaceholder.textContent = placeholder;
+  syncRemoteUrl.setAttribute("aria-label", placeholder);
+  syncGistFilenameField.hidden = syncBackend !== "GITHUB_GIST";
+  syncAuthTokenField.hidden = syncBackend === "READ_ONLY_LINK";
+  const authPlaceholder =
+    syncBackend === "GITHUB_GIST"
+      ? "GitHub PAT (gist scope)"
+      : "Optional Authorization header (Bearer ...)";
+  syncAuthToken.placeholder = authPlaceholder;
+  syncAuthToken.setAttribute("aria-label", authPlaceholder);
+  syncEnableButtonState();
+}
+
+syncBackendChips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    syncBackend = chip.dataset.syncBackend;
+    syncBackendChips.forEach((btn) => {
+      const selected = btn === chip;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
+    updateSyncBackendUI();
+  });
+});
+
+syncRemoteUrl.addEventListener("input", () => {
+  syncWrappingField(syncRemoteUrl);
+  syncEnableButtonState();
+});
+syncAuthToken.addEventListener("input", syncEnableButtonState);
+syncPassword.addEventListener("input", syncEnableButtonState);
+
+syncEnableBtn.addEventListener("click", () => {
+  syncStatusEl.textContent = `Enabled (${SYNC_BACKEND_LABELS[syncBackend]})`;
+  syncStatusEl.classList.add("is-active");
+  syncPassword.value = "";
+  syncAuthToken.value = "";
+  syncEnableBtn.textContent = "Update & Sync";
+  syncEnableButtonState();
 });
 
 /* ---------- Boot ---------- */
