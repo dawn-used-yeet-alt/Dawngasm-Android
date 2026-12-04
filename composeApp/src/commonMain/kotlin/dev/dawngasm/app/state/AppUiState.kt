@@ -1,6 +1,7 @@
 package dev.dawngasm.app.state
 
 import dev.dawngasm.app.data.SyncStatus
+import dev.dawngasm.app.data.UpdaterState
 import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.SearchRequest
 import dev.dawngasm.app.model.Track
@@ -36,6 +37,7 @@ data class AppUiState(
     val similarSourceTrack: Track? = null,
     val canGoBack: Boolean = false,
     val pendingScrollRestore: Pair<Int, Int>? = null,
+    val updater: UpdaterState = UpdaterState(),
 ) {
     val savedIds: Set<String> get() = saved.mapTo(HashSet()) { it.id }
     val downloadedIds: Set<String> get() = downloads.mapTo(HashSet()) { it.id }

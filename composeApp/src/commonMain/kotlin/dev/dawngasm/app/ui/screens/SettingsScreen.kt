@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -147,9 +148,13 @@ fun SettingsScreen(
     hotaudioConnected: Boolean,
     audiochanConnected: Boolean,
     mediaSessionServiceEnabled: Boolean = true,
+    autoUpdateCheckEnabled: Boolean = true,
+    isCheckingUpdates: Boolean = false,
     theme: AppTheme = AppTheme.DEFAULT,
     syncStatus: SyncStatus = SyncStatus(),
     onToggleMediaSessionService: (Boolean) -> Unit = {},
+    onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
     onClearHotaudioClearance: () -> Unit,
     onClearAudiochanClearance: () -> Unit,
@@ -339,6 +344,10 @@ fun SettingsScreen(
             AboutSection(
                 modifier = Modifier.fillMaxWidth(),
                 appVersion = appVersion,
+                autoUpdateCheckEnabled = autoUpdateCheckEnabled,
+                isCheckingUpdates = isCheckingUpdates,
+                onToggleAutoUpdateCheck = onToggleAutoUpdateCheck,
+                onCheckForUpdates = onCheckForUpdates,
             )
         }
     }
@@ -1555,6 +1564,10 @@ private fun BackupSegmentedToggle(
 @Composable
 private fun AboutSection(
     appVersion: String,
+    autoUpdateCheckEnabled: Boolean,
+    isCheckingUpdates: Boolean,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = LocalDawngasmVisualStyle.current
@@ -1564,34 +1577,89 @@ private fun AboutSection(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(7.dp)
-                        .size(16.dp),
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(7.dp)
+                            .size(16.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Dawngasm",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Version $appVersion",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCheckForUpdates,
+                    enabled = !isCheckingUpdates,
+                    modifier = Modifier.testTag("check_updates_button"),
+                ) {
+                    if (isCheckingUpdates) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Checking...")
+                    } else {
+                        Text("Check updates")
+                    }
+                }
+            }
+
+            SectionHairline()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Check for updates on launch",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (autoUpdateCheckEnabled) {
+                            "Enabled · GitHub releases"
+                        } else {
+                            "Disabled · Manual only"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Switch(
+                    checked = autoUpdateCheckEnabled,
+                    onCheckedChange = onToggleAutoUpdateCheck,
+                    modifier = Modifier.testTag("auto_update_check_switch"),
                 )
             }
-            Text(
-                text = "Dawngasm",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Version $appVersion",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

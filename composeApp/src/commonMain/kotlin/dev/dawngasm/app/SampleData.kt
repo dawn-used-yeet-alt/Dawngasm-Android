@@ -115,6 +115,10 @@ object NoOpDawngasmActions : DawngasmActions {
     override fun syncNow() = Unit
     override fun disableSync() = Unit
     override fun notifyMessage(text: String, isError: Boolean) = Unit
+    override fun toggleAutoUpdateCheck(enabled: Boolean) = Unit
+    override fun checkForUpdates(currentVersion: String, manual: Boolean) = Unit
+    override fun startUpdateDownload() = Unit
+    override fun dismissUpdatePrompt(suppressForRelease: Boolean) = Unit
 }
 
 /** No-op settings platform for the iOS demo shell until Phase 4. */

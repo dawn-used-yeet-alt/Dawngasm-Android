@@ -55,6 +55,10 @@ interface DawngasmActions {
     fun syncNow()
     fun disableSync()
     fun notifyMessage(text: String, isError: Boolean = false)
+    fun toggleAutoUpdateCheck(enabled: Boolean)
+    fun checkForUpdates(currentVersion: String, manual: Boolean = false)
+    fun startUpdateDownload()
+    fun dismissUpdatePrompt(suppressForRelease: Boolean = false)
 }
 
 /**

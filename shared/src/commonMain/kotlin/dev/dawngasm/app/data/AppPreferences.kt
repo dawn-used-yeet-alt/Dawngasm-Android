@@ -152,6 +152,22 @@ class AppPreferences(private val settings: Settings) {
         settings.putString(KEY_THEME, theme.id)
     }
 
+    fun autoUpdateCheckEnabled(): Boolean = settings.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+
+    fun saveAutoUpdateCheckEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_AUTO_UPDATE_CHECK, enabled)
+    }
+
+    fun dismissedUpdateVersion(): String? = settings.getStringOrNull(KEY_DISMISSED_UPDATE_VERSION)
+
+    fun saveDismissedUpdateVersion(version: String?) {
+        if (version.isNullOrBlank()) {
+            settings.remove(KEY_DISMISSED_UPDATE_VERSION)
+        } else {
+            settings.putString(KEY_DISMISSED_UPDATE_VERSION, version)
+        }
+    }
+
     /** Last desktop window position, if it was ever saved. */
     fun windowX(): Int? = settings.getIntOrNull(KEY_WINDOW_X)
 
@@ -200,5 +216,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_WINDOW_MAXIMIZED = "window_maximized"
         const val KEY_SYNC_CONFIG = "sync_config_v1"
         const val KEY_SYNC_METADATA = "sync_metadata_v1"
+        const val KEY_AUTO_UPDATE_CHECK = "auto_update_check_v1"
+        const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version_v1"
     }
 }
