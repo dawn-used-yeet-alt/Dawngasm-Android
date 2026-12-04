@@ -595,30 +595,13 @@ fun DawngasmApp(
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
 
-                            AnimatedVisibility(
+                            SearchFabOverlay(
                                 visible = selectedTab == NavigationTab.Home && !searchOpen,
-                                enter = fadeIn(tween(150)) + scaleIn(
-                                    initialScale = 0.72f,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.6f,
-                                        stiffness = 800f,
-                                    ),
-                                ),
-                                exit = fadeOut(tween(120)) + scaleOut(
-                                    targetScale = 0.72f,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.85f,
-                                        stiffness = 800f,
-                                    ),
-                                ),
+                                onClick = { searchOpen = true },
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 16.dp, bottom = 16.dp + bottomInset),
-                            ) {
-                                SearchFab(
-                                    onClick = { searchOpen = true },
-                                )
-                            }
+                            )
                         }
 
                         if (useNavigationRail) {
@@ -690,5 +673,33 @@ fun DawngasmApp(
         } else if (searchOpen) {
             searchSheet(false)
         }
+    }
+}
+
+@Composable
+private fun SearchFabOverlay(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(150)) + scaleIn(
+            initialScale = 0.72f,
+            animationSpec = spring(
+                dampingRatio = 0.6f,
+                stiffness = 800f,
+            ),
+        ),
+        exit = fadeOut(tween(120)) + scaleOut(
+            targetScale = 0.72f,
+            animationSpec = spring(
+                dampingRatio = 0.85f,
+                stiffness = 800f,
+            ),
+        ),
+        modifier = modifier,
+    ) {
+        SearchFab(onClick = onClick)
     }
 }
