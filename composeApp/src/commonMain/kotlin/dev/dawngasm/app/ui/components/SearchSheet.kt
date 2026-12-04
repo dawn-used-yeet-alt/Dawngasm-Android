@@ -53,11 +53,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,6 +82,7 @@ import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 import dev.dawngasm.app.util.compactScore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val MAX_SUGGESTIONS = 6
 private const val LOOKUP_DEBOUNCE_MS = 180L
@@ -113,7 +116,9 @@ fun SearchSheet(
 ) {
     val style = LocalDawngasmVisualStyle.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    var submitting by remember { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf(initialQuery) }
     var includeCsv by rememberSaveable { mutableStateOf(initialTags.joinToString(",")) }
     var excludeCsv by rememberSaveable { mutableStateOf(initialExcludeTags.joinToString(",")) }
@@ -249,18 +254,29 @@ fun SearchSheet(
     ).summary()
 
     fun apply() {
+        if (submitting) return
+        submitting = true
         keyboard?.hide()
-        onApply(
-            SearchRequest(
-                text = text.trim(),
-                includeTags = includeTags.distinct(),
-                excludeTags = excludeTags.distinct(),
-                sort = sort,
-                window = window,
-                hosts = selectedHosts,
-                authors = authors.distinct(),
-            ),
+        val request = SearchRequest(
+            text = text.trim(),
+            includeTags = includeTags.distinct(),
+            excludeTags = excludeTags.distinct(),
+            sort = sort,
+            window = window,
+            hosts = selectedHosts,
+            authors = authors.distinct(),
         )
+        if (desktopOverlay) {
+            onApply(request)
+        } else {
+            scope.launch {
+                try {
+                    sheetState.hide()
+                } finally {
+                    onApply(request)
+                }
+            }
+        }
     }
 
     val content: @Composable () -> Unit = {
@@ -287,7 +303,7 @@ fun SearchSheet(
                 ),
                 exit = shrinkVertically(
                     animationSpec = spring(
-                        dampingRatio = 0.7f,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = 900f,
                     ),
                     shrinkTowards = Alignment.Top,
@@ -467,14 +483,24 @@ fun SearchSheet(
 
                 AnimatedVisibility(
                     visible = preview.isNotEmpty(),
-                    enter = fadeIn() + scaleIn(
-                        initialScale = 0.97f,
+                    enter = expandVertically(
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
+                            dampingRatio = 0.6f,
+                            stiffness = 800f,
+                        ),
+                    ) + fadeIn(tween(160)) + scaleIn(
+                        initialScale = 0.96f,
+                        animationSpec = spring(
+                            dampingRatio = 0.6f,
+                            stiffness = 800f,
                         ),
                     ),
-                    exit = fadeOut() + scaleOut(targetScale = 0.98f),
+                    exit = shrinkVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 900f,
+                        ),
+                    ) + fadeOut(tween(120)) + scaleOut(targetScale = 0.96f),
                 ) {
                     Surface(
                         modifier = Modifier
@@ -525,11 +551,25 @@ fun SearchSheet(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
+                val searchInteraction = remember { MutableInteractionSource() }
+                val searchPressed by searchInteraction.collectIsPressedAsState()
+                val searchButtonScale by animateFloatAsState(
+                    targetValue = if (searchPressed) 0.95f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.6f,
+                        stiffness = 800f,
+                    ),
+                    label = "searchSubmitScale",
+                )
+
                 Button(
                     onClick = { apply() },
+                    enabled = !submitting,
+                    interactionSource = searchInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
+                        .scale(searchButtonScale)
                         .testTag("search_submit"),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(

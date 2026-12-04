@@ -1,12 +1,18 @@
 package dev.dawngasm.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,11 +23,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowOverflow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,7 +47,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.AssistChip
@@ -76,14 +79,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.data.ImportMode
 import dev.dawngasm.app.data.SyncBackendType
@@ -109,6 +116,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val TAG_LOOKUP_DEBOUNCE_MS = 180L
+
+private val ExpressiveSizeSpring = spring<IntSize>(
+    dampingRatio = 0.6f,
+    stiffness = 800f,
+)
+
+private val ExpressiveCollapseSpring = spring<IntSize>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 900f,
+)
+
+private val ExpressiveFloatSpring = spring<Float>(
+    dampingRatio = 0.6f,
+    stiffness = 800f,
+)
+
+private enum class BackupTab(val label: String) {
+    EXPORT("Export"),
+    IMPORT("Import"),
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -147,7 +174,6 @@ fun SettingsScreen(
     bottomInset: Dp = 0.dp,
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
 ) {
-    val style = LocalDawngasmVisualStyle.current
     val clearanceDetail = platform.hotaudioClearanceDetail()
     var tagDraft by rememberSaveable { mutableStateOf("") }
     var tagSuggestions by remember { mutableStateOf(emptyList<TagSuggestion>()) }
@@ -187,6 +213,16 @@ fun SettingsScreen(
 
     val sections: List<@Composable (Modifier) -> Unit> = listOf(
         { sectionModifier ->
+            AppearanceAndPlaybackSection(
+                modifier = sectionModifier,
+                selectedTheme = theme,
+                onThemeChange = onThemeChange,
+                mediaSessionEnabled = mediaSessionServiceEnabled,
+                onToggleMediaSession = onToggleMediaSessionService,
+                wideLayout = wideLayout,
+            )
+        },
+        { sectionModifier ->
             BlockedTagsSection(
                 modifier = sectionModifier,
                 blockedTags = blockedTags,
@@ -205,58 +241,24 @@ fun SettingsScreen(
             )
         },
         { sectionModifier ->
-            DownloadLocationSection(
+            DownloadsSection(
                 modifier = sectionModifier,
                 downloadFolderLabel = downloadFolderLabel,
                 downloadTreeUri = downloadTreeUri,
                 platform = platform,
                 onDownloadTreeChange = onDownloadTreeChange,
-            )
-        },
-        { sectionModifier ->
-            DownloadedEntriesSection(
-                modifier = sectionModifier,
                 onClearDownloads = onClearDownloads,
             )
         },
         { sectionModifier ->
-            MediaSessionSection(
+            HostClearancesSection(
                 modifier = sectionModifier,
-                enabled = mediaSessionServiceEnabled,
-                onToggle = onToggleMediaSessionService,
-            )
-        },
-        { sectionModifier ->
-            ThemeSection(
-                modifier = sectionModifier,
-                selectedTheme = theme,
-                onThemeChange = onThemeChange,
-            )
-        },
-        { sectionModifier ->
-            HotaudioSection(
-                modifier = sectionModifier,
-                connected = hotaudioConnected,
-                clearanceDetail = clearanceDetail,
+                hotaudioConnected = hotaudioConnected,
+                hotaudioClearanceDetail = clearanceDetail,
+                audiochanConnected = audiochanConnected,
                 platform = platform,
-                onClearClearance = onClearHotaudioClearance,
-            )
-        },
-        { sectionModifier ->
-            AudiochanSection(
-                modifier = sectionModifier,
-                connected = audiochanConnected,
-                platform = platform,
-                onClearClearance = onClearAudiochanClearance,
-            )
-        },
-        { sectionModifier ->
-            EncryptedBackupSection(
-                modifier = sectionModifier,
-                platform = platform,
-                onExportBackup = onExportBackup,
-                onImportBackup = onImportBackup,
-                onNotifyMessage = onNotifyMessage,
+                onClearHotaudioClearance = onClearHotaudioClearance,
+                onClearAudiochanClearance = onClearAudiochanClearance,
             )
         },
         { sectionModifier ->
@@ -271,9 +273,12 @@ fun SettingsScreen(
             )
         },
         { sectionModifier ->
-            AboutSection(
+            EncryptedBackupSection(
                 modifier = sectionModifier,
-                appVersion = appVersion,
+                platform = platform,
+                onExportBackup = onExportBackup,
+                onImportBackup = onImportBackup,
+                onNotifyMessage = onNotifyMessage,
             )
         },
     )
@@ -285,16 +290,10 @@ fun SettingsScreen(
         contentPadding = PaddingValues(
             start = horizontalPadding,
             end = horizontalPadding,
-            top = if (wideLayout) 20.dp else 24.dp,
+            top = if (wideLayout) 20.dp else 20.dp,
             bottom = 32.dp + bottomInset,
         ),
-        verticalArrangement = Arrangement.spacedBy(
-            when {
-                wideLayout -> Dimens.DesktopSectionGap
-                style.isPrototype -> 16.dp
-                else -> 14.dp
-            },
-        ),
+        verticalArrangement = Arrangement.spacedBy(if (wideLayout) 16.dp else 12.dp),
     ) {
         if (showTitle) {
             item(key = "settings_title") {
@@ -302,34 +301,25 @@ fun SettingsScreen(
                     text = "Settings",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("settings_title"),
+                    modifier = Modifier
+                        .padding(bottom = 2.dp)
+                        .testTag("settings_title"),
                 )
             }
         }
 
         if (wideLayout) {
-            // The tag library is the primary control, so it keeps the full
-            // width. Related pairs share a row below it.
-            item(key = "settings_blocked_tags") {
-                sections[0](Modifier.fillMaxWidth())
-            }
             itemsIndexed(
-                items = sections.drop(1).chunked(2),
+                items = sections.chunked(2),
                 key = { index, _ -> "settings_row_$index" },
             ) { _, row ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.DesktopSectionGap),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     row.forEach { section ->
-                        section(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
+                        section(Modifier.weight(1f))
                     }
                     if (row.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
@@ -343,6 +333,170 @@ fun SettingsScreen(
             ) { _, section ->
                 section(Modifier.fillMaxWidth())
             }
+        }
+
+        item(key = "settings_about") {
+            AboutSection(
+                modifier = Modifier.fillMaxWidth(),
+                appVersion = appVersion,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceAndPlaybackSection(
+    selectedTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
+    mediaSessionEnabled: Boolean,
+    onToggleMediaSession: (Boolean) -> Unit,
+    wideLayout: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val style = LocalDawngasmVisualStyle.current
+    SectionCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Palette,
+        title = "Appearance & playback",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppTheme.entries.forEach { option ->
+                    val selected = option == selectedTheme
+                    val borderColor = when {
+                        selected -> MaterialTheme.colorScheme.primary
+                        style.isPrototype -> style.borderSubtle
+                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    }
+                    val containerColor = if (selected) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    }
+                    val shortDesc = when (option) {
+                        AppTheme.PINK -> "Material 3"
+                        AppTheme.SAIKOU -> "Charcoal & pink"
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { onThemeChange(option) }
+                            .testTag("theme_option_${option.id}"),
+                        shape = MaterialTheme.shapes.medium,
+                        color = containerColor,
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = borderColor,
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ThemeSwatch(option = option)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = shortDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (selected && wideLayout) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ) {
+                                    Text(
+                                        text = "Active",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionHairline()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Media session service",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (mediaSessionEnabled) {
+                            "Enabled · Background & lock screen"
+                        } else {
+                            "Disabled · Foreground only"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Switch(
+                    checked = mediaSessionEnabled,
+                    onCheckedChange = onToggleMediaSession,
+                    modifier = Modifier.testTag("media_session_service_switch"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(option: AppTheme) {
+    val (bg, primary, accent) = when (option) {
+        AppTheme.PINK -> Triple(DarkBackground, DarkPrimary, DarkPrimaryContainer)
+        AppTheme.SAIKOU -> Triple(SaikouBackground, SaikouPrimary, SaikouBorderHover)
+    }
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, accent.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(primary),
+            )
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            )
         }
     }
 }
@@ -366,11 +520,22 @@ private fun BlockedTagsSection(
         modifier = modifier,
         icon = Icons.Outlined.Tag,
         title = "Blocked tags",
-        subtitle = "Posts carrying these tags are hidden by the index.",
+        subtitle = "Hidden from feed and search.",
+        trailing = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Text(
+                    text = blockedTags.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+            }
+        },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column {
             if (blockedTags.isEmpty()) {
                 Text(
                     text = "No blocked tags",
@@ -382,12 +547,7 @@ private fun BlockedTagsSection(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = 0.6f,
-                                    stiffness = 800f,
-                                ),
-                            ),
+                            .animateContentSize(animationSpec = ExpressiveSizeSpring),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         maxLines = if (blockedTagsExpanded) Int.MAX_VALUE else 4,
@@ -462,6 +622,8 @@ private fun BlockedTagsSection(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
             OutlinedTextField(
                 value = tagDraft,
                 onValueChange = onTagDraftChange,
@@ -471,7 +633,7 @@ private fun BlockedTagsSection(
                 singleLine = true,
                 shape = CircleShape,
                 colors = settingsOutlinedTextFieldColors(),
-                placeholder = { Text("Type a tag, e.g. incest") },
+                placeholder = { Text("Add tag, e.g. incest") },
                 trailingIcon = {
                     when {
                         tagSearching -> CircularProgressIndicator(
@@ -495,11 +657,13 @@ private fun BlockedTagsSection(
 
             AnimatedVisibility(
                 visible = tagSuggestions.isNotEmpty(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
@@ -541,588 +705,231 @@ private fun BlockedTagsSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadLocationSection(
+private fun DownloadsSection(
     downloadFolderLabel: String,
     downloadTreeUri: String?,
     platform: SettingsPlatformActions,
     onDownloadTreeChange: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.FolderOpen,
-        title = "Download location",
-        subtitle = "Downloads are written here with the system document picker.",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FolderOpen,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = downloadFolderLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 10.dp),
-                        maxLines = 2,
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { platform.chooseDownloadFolder() },
-                    shape = CircleShape,
-                ) {
-                    Text("Choose folder")
-                }
-                if (downloadTreeUri != null) {
-                    TextButton(
-                        onClick = { onDownloadTreeChange(null) },
-                        shape = CircleShape,
-                    ) {
-                        Text("Use app storage")
-                    }
-                }
-                if (platform.canOpenDownloadFolder()) {
-                    TextButton(
-                        onClick = { platform.openDownloadFolder() },
-                        shape = CircleShape,
-                    ) {
-                        Text("Open folder")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DownloadedEntriesSection(
     onClearDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SectionCard(
         modifier = modifier,
-        icon = Icons.Outlined.DeleteOutline,
-        title = "Downloaded entries",
-        subtitle = "Remove the library entries. Files already on disk are left alone.",
-    ) {
-        OutlinedButton(
-            onClick = onClearDownloads,
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-            Spacer(modifier = Modifier.size(8.dp))
-            Text("Remove downloaded entries")
-        }
-    }
-}
-
-@Composable
-private fun ThemeSection(
-    selectedTheme: AppTheme,
-    onThemeChange: (AppTheme) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val style = LocalDawngasmVisualStyle.current
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Palette,
-        title = "Theme",
-        subtitle = "Switch between Classic Pink and the Saikou prototype look.",
+        icon = Icons.Outlined.FolderOpen,
+        title = "Downloads",
+        subtitle = "Saved with the system document picker.",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppTheme.entries.forEach { option ->
-                val selected = option == selectedTheme
-                val borderColor = when {
-                    selected -> MaterialTheme.colorScheme.primary
-                    style.isPrototype -> style.borderSubtle
-                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                }
-                val containerColor = if (selected) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.large)
-                        .clickable { onThemeChange(option) }
-                        .testTag("theme_option_${option.id}"),
-                    shape = MaterialTheme.shapes.large,
-                    color = containerColor,
-                    border = BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = borderColor,
-                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        ThemeSwatch(option = option)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = option.label,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = option.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (selected) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ) {
-                                Text(
-                                    text = "Active",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = downloadFolderLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeSwatch(option: AppTheme) {
-    val (bg, primary, accent) = when (option) {
-        AppTheme.PINK -> Triple(DarkBackground, DarkPrimary, DarkPrimaryContainer)
-        AppTheme.SAIKOU -> Triple(SaikouBackground, SaikouPrimary, SaikouBorderHover)
-    }
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, accent.copy(alpha = 0.5f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(primary),
-            )
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(accent),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MediaSessionSection(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Radio,
-        title = "Media session service",
-        subtitle = "Keep audio playing in the background with lock screen controls and system notifications.",
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (enabled) "Enabled" else "Disabled",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.testTag("media_session_service_switch"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun HotaudioSection(
-    connected: Boolean,
-    clearanceDetail: String?,
-    platform: SettingsPlatformActions,
-    onClearClearance: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Language,
-        title = "hotaudio",
-        subtitle = "hotaudio hides its audio behind a Cloudflare check. Open the site in the app, pass the check, and the clearance is saved for playback and downloads.",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val clearanceStatus = if (connected) {
-                buildString {
-                    append("Clearance saved")
-                    if (!clearanceDetail.isNullOrBlank()) {
-                        append(" (")
-                        append(clearanceDetail)
-                        append(")")
-                    }
-                }
-            } else {
-                "No clearance saved"
-            }
-            Text(
-                text = clearanceStatus,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (connected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { platform.openHotaudioClearance() },
+                    onClick = { platform.chooseDownloadFolder() },
                     shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Text(if (connected) "Check again" else "Open hotaudio check")
+                    Text("Choose")
                 }
-                if (connected) {
-                    TextButton(onClick = onClearClearance) {
-                        Text("Clear")
+            }
+
+            if (downloadTreeUri != null || platform.canOpenDownloadFolder()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (downloadTreeUri != null) {
+                        TextButton(
+                            onClick = { onDownloadTreeChange(null) },
+                            shape = CircleShape,
+                        ) {
+                            Text("Use app storage")
+                        }
+                    }
+                    if (platform.canOpenDownloadFolder()) {
+                        TextButton(
+                            onClick = { platform.openDownloadFolder() },
+                            shape = CircleShape,
+                        ) {
+                            Text("Open folder")
+                        }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun AudiochanSection(
-    connected: Boolean,
-    platform: SettingsPlatformActions,
-    onClearClearance: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Language,
-        title = "audiochan",
-        subtitle = "audiochan protects audio streams with Cloudflare Turnstile. Open the check in the app, pass verification, and the clearance is saved for playback and downloads.",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val clearanceStatus = if (connected) {
-                "Clearance saved"
-            } else {
-                "No clearance saved"
-            }
-            Text(
-                text = clearanceStatus,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (connected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { platform.openAudiochanClearance() },
-                    shape = CircleShape,
-                ) {
-                    Text(if (connected) "Check again" else "Open audiochan check")
-                }
-                if (connected) {
-                    TextButton(onClick = onClearClearance) {
-                        Text("Clear")
-                    }
-                }
-            }
-        }
-    }
-}
+            SectionHairline()
 
-@Composable
-private fun AboutSection(
-    appVersion: String,
-    modifier: Modifier = Modifier,
-) {
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Info,
-        title = "About",
-        subtitle = "Version $appVersion",
-    ) {
-        Text(
-            text = "A native Material 3 Expressive client for the Dawngasm audio index. " +
-                "Playback and downloads support soundgasm, audiochan, and whyp.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EncryptedBackupSection(
-    platform: SettingsPlatformActions,
-    onExportBackup: suspend (String) -> Result<String>,
-    onImportBackup: suspend (String, String, ImportMode) -> Result<Unit>,
-    onNotifyMessage: (String, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    @Suppress("DEPRECATION")
-    val clipboard = LocalClipboardManager.current
-
-    var exportPassword by rememberSaveable { mutableStateOf("") }
-    var importSource by rememberSaveable { mutableStateOf("") }
-    var importPassword by rememberSaveable { mutableStateOf("") }
-    var importMode by rememberSaveable { mutableStateOf(ImportMode.MERGE) }
-    var working by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf<String?>(null) }
-
-    SectionCard(
-        modifier = modifier,
-        icon = Icons.Outlined.Lock,
-        title = "Encrypted backup",
-        subtitle = "Export or import saved tracks, full listening history, blocked tags, and feed filters as encrypted ASCII text.",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Export",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            OutlinedTextField(
-                value = exportPassword,
-                onValueChange = { exportPassword = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_export_password"),
-                singleLine = true,
-                shape = CircleShape,
-                colors = settingsOutlinedTextFieldColors(),
-                placeholder = { Text("Backup password") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    enabled = !working && exportPassword.isNotEmpty(),
-                    onClick = {
-                        scope.launch {
-                            working = true
-                            statusText = null
-                            val encrypted = onExportBackup(exportPassword)
-                            encrypted.onSuccess { text ->
-                                val suggested = "dawngasm-backup-${Clock.nowEpochMillis()}.txt"
-                                platform.saveBackupFile(suggested, text) { saveResult ->
-                                    saveResult.onSuccess { msg ->
-                                        statusText = msg
-                                        onNotifyMessage(msg, false)
-                                    }.onFailure { err ->
-                                        val msg = err.message ?: "Failed to save backup file"
-                                        statusText = msg
-                                        onNotifyMessage(msg, true)
-                                    }
-                                }
-                            }.onFailure { err ->
-                                val msg = err.message ?: "Export failed"
-                                statusText = msg
-                                onNotifyMessage(msg, true)
-                            }
-                            working = false
-                        }
-                    },
-                    shape = CircleShape,
-                ) {
-                    Text("Save file")
-                }
-                OutlinedButton(
-                    enabled = !working && exportPassword.isNotEmpty(),
-                    onClick = {
-                        scope.launch {
-                            working = true
-                            statusText = null
-                            onExportBackup(exportPassword)
-                                .onSuccess { text ->
-                                    clipboard.setText(AnnotatedString(text))
-                                    statusText = "Encrypted backup copied to clipboard"
-                                    onNotifyMessage("Encrypted backup copied", false)
-                                }
-                                .onFailure { err ->
-                                    val msg = err.message ?: "Export failed"
-                                    statusText = msg
-                                    onNotifyMessage(msg, true)
-                                }
-                            working = false
-                        }
-                    },
-                    shape = CircleShape,
-                ) {
-                    Text("Copy text")
-                }
-            }
-
-            HorizontalDivider(
-                color = if (LocalDawngasmVisualStyle.current.isPrototype) {
-                    LocalDawngasmVisualStyle.current.borderSubtle
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                },
-            )
-
-            Text(
-                text = "Import",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            OutlinedTextField(
-                value = importSource,
-                onValueChange = { importSource = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_import_source"),
-                maxLines = 3,
-                shape = MaterialTheme.shapes.large,
-                colors = settingsOutlinedTextFieldColors(),
-                placeholder = { Text("Paste DAWNGASM-ENC-V1:... text, HTTPS/Gist link, or file path") },
-            )
-            OutlinedTextField(
-                value = importPassword,
-                onValueChange = { importPassword = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_import_password"),
-                singleLine = true,
-                shape = CircleShape,
-                colors = settingsOutlinedTextFieldColors(),
-                placeholder = { Text("Decryption password") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-            )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                    InputChip(
-                        selected = importMode == ImportMode.MERGE,
-                        onClick = { importMode = ImportMode.MERGE },
-                        label = { Text("Merge") },
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Downloaded entries",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    InputChip(
-                        selected = importMode == ImportMode.REPLACE,
-                        onClick = { importMode = ImportMode.REPLACE },
-                        label = { Text("Replace") },
+                    Text(
+                        text = "Removes library entries only",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    enabled = !working && importSource.isNotBlank() && importPassword.isNotEmpty(),
-                    onClick = {
-                        scope.launch {
-                            working = true
-                            statusText = null
-                            onImportBackup(importSource, importPassword, importMode)
-                                .onSuccess {
-                                    statusText = "Backup imported (${importMode.name.lowercase()})"
-                                    importSource = ""
-                                    importPassword = ""
-                                }
-                                .onFailure { err ->
-                                    val msg = err.message ?: "Import failed"
-                                    statusText = msg
-                                    onNotifyMessage(msg, true)
-                                }
-                            working = false
-                        }
-                    },
+                OutlinedButton(
+                    onClick = onClearDownloads,
                     shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Text("Import")
-                }
-                if (platform.canPickBackupFiles()) {
-                    OutlinedButton(
-                        enabled = !working,
-                        onClick = {
-                            platform.pickBackupFile { result ->
-                                result.onSuccess { content ->
-                                    importSource = content
-                                    statusText = "Backup file loaded — enter password to import"
-                                }.onFailure { err ->
-                                    val msg = err.message ?: "Could not read file"
-                                    statusText = msg
-                                    onNotifyMessage(msg, true)
-                                }
-                            }
-                        },
-                        shape = CircleShape,
-                    ) {
-                        Text("Choose file")
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Clear")
                 }
             }
+        }
+    }
+}
 
-            if (working) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                )
+@Composable
+private fun HostClearancesSection(
+    hotaudioConnected: Boolean,
+    hotaudioClearanceDetail: String?,
+    audiochanConnected: Boolean,
+    platform: SettingsPlatformActions,
+    onClearHotaudioClearance: () -> Unit,
+    onClearAudiochanClearance: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hotaudioStatus = if (hotaudioConnected) {
+        buildString {
+            append("Clearance saved")
+            if (!hotaudioClearanceDetail.isNullOrBlank()) {
+                append(" (")
+                append(hotaudioClearanceDetail)
+                append(")")
             }
-            statusText?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        }
+    } else {
+        "No clearance saved"
+    }
+
+    SectionCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Language,
+        title = "Host clearances",
+        subtitle = "Cloudflare verification for streams & downloads.",
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HostClearanceRow(
+                hostName = "hotaudio",
+                statusText = hotaudioStatus,
+                connected = hotaudioConnected,
+                onCheck = { platform.openHotaudioClearance() },
+                onClear = onClearHotaudioClearance,
+            )
+
+            SectionHairline()
+
+            HostClearanceRow(
+                hostName = "audiochan",
+                statusText = if (audiochanConnected) "Clearance saved" else "No clearance saved",
+                connected = audiochanConnected,
+                onCheck = { platform.openAudiochanClearance() },
+                onClear = onClearAudiochanClearance,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HostClearanceRow(
+    hostName: String,
+    statusText: String,
+    connected: Boolean,
+    onCheck: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = hostName,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (connected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedVisibility(
+                visible = connected,
+                enter = fadeIn() + scaleIn(
+                    initialScale = 0.85f,
+                    animationSpec = ExpressiveFloatSpring,
+                ),
+                exit = fadeOut(),
+            ) {
+                TextButton(onClick = onClear, shape = CircleShape) {
+                    Text("Clear")
+                }
+            }
+            Button(
+                onClick = onCheck,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(if (connected) "Re-check" else "Verify")
             }
         }
     }
@@ -1154,34 +961,50 @@ private fun CrossDeviceSyncSection(
     var authToken by rememberSaveable { mutableStateOf("") }
     var syncPassword by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var configExpanded by rememberSaveable(syncStatus.needsUnlock, config.lastSyncError != null) {
+        mutableStateOf(syncStatus.needsUnlock || config.lastSyncError != null)
+    }
+
+    val statusSummary = when {
+        syncStatus.isSyncing -> "Syncing..."
+        syncStatus.needsUnlock -> "Sync locked — enter password to unlock"
+        config.lastSyncError != null -> "Error: ${config.lastSyncError}"
+        config.enabled -> "Enabled · ${config.backend.label}"
+        else -> "Off · Gist, WebDAV, or read-only link"
+    }
+    val statusColor = when {
+        config.lastSyncError != null || syncStatus.needsUnlock -> MaterialTheme.colorScheme.error
+        config.enabled -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     SectionCard(
         modifier = modifier,
         icon = Icons.Outlined.Sync,
         title = "Cross-device sync",
-        subtitle = "End-to-end encrypted conflict-free sync over HTTP/WebDAV, GitHub Gist, or a read-only link. Credentials stay in platform secure storage.",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val statusSummary = when {
-                syncStatus.isSyncing -> "Syncing..."
-                syncStatus.needsUnlock -> "Sync locked — enter password to unlock"
-                config.lastSyncError != null -> "Error: ${config.lastSyncError}"
-                config.enabled -> "Enabled (${config.backend.label})"
-                else -> "Off"
+        subtitle = statusSummary,
+        subtitleColor = statusColor,
+        trailing = {
+            TextButton(
+                onClick = { configExpanded = !configExpanded },
+                shape = CircleShape,
+            ) {
+                Text(
+                    when {
+                        configExpanded -> "Hide"
+                        config.enabled -> "Configure"
+                        else -> "Set up"
+                    },
+                )
             }
-            Text(
-                text = statusSummary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = when {
-                    config.lastSyncError != null || syncStatus.needsUnlock -> MaterialTheme.colorScheme.error
-                    config.enabled -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-
+        },
+    ) {
+        Column {
             if (config.enabled && config.remoteUrl.isNotBlank()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1216,140 +1039,199 @@ private fun CrossDeviceSyncSection(
                     ).forEach { backend ->
                         InputChip(
                             selected = selectedBackend == backend,
-                            onClick = { selectedBackend = backend },
+                            onClick = {
+                                selectedBackend = backend
+                                if (!configExpanded) configExpanded = true
+                            },
                             label = { Text(backend.label) },
                         )
                     }
                 }
             }
 
-            OutlinedTextField(
-                value = remoteUrl,
-                onValueChange = { remoteUrl = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("sync_remote_url"),
-                singleLine = true,
-                shape = CircleShape,
-                colors = settingsOutlinedTextFieldColors(),
-                placeholder = {
-                    Text(
-                        when (selectedBackend) {
-                            SyncBackendType.GITHUB_GIST -> "Gist URL/ID (leave blank with PAT to create private gist)"
-                            SyncBackendType.HTTP -> "https://server.example/dawngasm.txt"
-                            SyncBackendType.READ_ONLY_LINK -> "https://... or GitHub Gist/blob URL"
-                            SyncBackendType.NONE -> ""
+            AnimatedVisibility(
+                visible = configExpanded,
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+            ) {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
+                    OutlinedTextField(
+                        value = remoteUrl,
+                        onValueChange = { remoteUrl = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sync_remote_url"),
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = settingsOutlinedTextFieldColors(),
+                        placeholder = {
+                            Text(
+                                when (selectedBackend) {
+                                    SyncBackendType.GITHUB_GIST -> "Gist URL/ID (leave blank with PAT to create private gist)"
+                                    SyncBackendType.HTTP -> "https://server.example/dawngasm.txt"
+                                    SyncBackendType.READ_ONLY_LINK -> "https://... or GitHub Gist/blob URL"
+                                    SyncBackendType.NONE -> ""
+                                },
+                            )
                         },
                     )
-                },
-            )
 
-            if (selectedBackend == SyncBackendType.GITHUB_GIST) {
-                OutlinedTextField(
-                    value = gistFilename,
-                    onValueChange = { gistFilename = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = settingsOutlinedTextFieldColors(),
-                    placeholder = { Text("Gist filename (${SyncConfig.DEFAULT_GIST_FILENAME})") },
-                )
-            }
+                    AnimatedVisibility(
+                        visible = selectedBackend == SyncBackendType.GITHUB_GIST,
+                        enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                        exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+                    ) {
+                        OutlinedTextField(
+                            value = gistFilename,
+                            onValueChange = { gistFilename = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors = settingsOutlinedTextFieldColors(),
+                            placeholder = { Text("Gist filename (${SyncConfig.DEFAULT_GIST_FILENAME})") },
+                        )
+                    }
 
-            if (selectedBackend != SyncBackendType.READ_ONLY_LINK) {
-                OutlinedTextField(
-                    value = authToken,
-                    onValueChange = { authToken = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = settingsOutlinedTextFieldColors(),
-                    placeholder = {
-                        Text(
-                            if (selectedBackend == SyncBackendType.GITHUB_GIST) {
-                                "GitHub PAT (gist scope)"
-                            } else {
-                                "Optional Authorization header (Bearer ...)"
+                    AnimatedVisibility(
+                        visible = selectedBackend != SyncBackendType.READ_ONLY_LINK,
+                        enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                        exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+                    ) {
+                        OutlinedTextField(
+                            value = authToken,
+                            onValueChange = { authToken = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors = settingsOutlinedTextFieldColors(),
+                            placeholder = {
+                                Text(
+                                    if (selectedBackend == SyncBackendType.GITHUB_GIST) {
+                                        "GitHub PAT (gist scope)"
+                                    } else {
+                                        "Optional Authorization header (Bearer ...)"
+                                    },
+                                )
                             },
+                            visualTransformation = PasswordVisualTransformation(),
                         )
-                    },
-                    visualTransformation = PasswordVisualTransformation(),
-                )
-            }
+                    }
 
-            OutlinedTextField(
-                value = syncPassword,
-                onValueChange = { syncPassword = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("sync_password"),
-                singleLine = true,
-                shape = CircleShape,
-                colors = settingsOutlinedTextFieldColors(),
-                placeholder = { Text("Encryption password") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-            )
+                    Spacer(modifier = Modifier.height(10.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val canConfigure = !busy &&
-                    !syncStatus.isSyncing &&
-                    syncPassword.isNotEmpty() &&
-                    (
-                        remoteUrl.isNotBlank() ||
-                            (selectedBackend == SyncBackendType.GITHUB_GIST && authToken.isNotBlank())
-                        )
-                Button(
-                    enabled = canConfigure,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            onConfigureSync(
-                                selectedBackend,
-                                remoteUrl,
-                                syncPassword,
-                                authToken.takeIf { it.isNotBlank() },
-                                gistFilename,
-                            ).onSuccess {
-                                syncPassword = ""
-                                authToken = ""
-                            }.onFailure { err ->
-                                onNotifyMessage(err.message ?: "Could not configure sync", true)
-                            }
-                            busy = false
-                        }
-                    },
-                    shape = CircleShape,
-                ) {
-                    Text(if (config.enabled) "Update & Sync" else "Enable Sync")
-                }
+                    OutlinedTextField(
+                        value = syncPassword,
+                        onValueChange = { syncPassword = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sync_password"),
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = settingsOutlinedTextFieldColors(),
+                        placeholder = { Text("Encryption password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
 
-                if (config.enabled) {
-                    if (syncStatus.needsUnlock) {
-                        OutlinedButton(
-                            enabled = !busy && syncPassword.isNotEmpty(),
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val canConfigure = !busy &&
+                            !syncStatus.isSyncing &&
+                            syncPassword.isNotEmpty() &&
+                            (
+                                remoteUrl.isNotBlank() ||
+                                    (selectedBackend == SyncBackendType.GITHUB_GIST && authToken.isNotBlank())
+                                )
+                        Button(
+                            enabled = canConfigure,
                             onClick = {
                                 scope.launch {
                                     busy = true
-                                    onUnlockSync(syncPassword).onSuccess {
+                                    onConfigureSync(
+                                        selectedBackend,
+                                        remoteUrl,
+                                        syncPassword,
+                                        authToken.takeIf { it.isNotBlank() },
+                                        gistFilename,
+                                    ).onSuccess {
                                         syncPassword = ""
+                                        authToken = ""
+                                        configExpanded = false
                                     }.onFailure { err ->
-                                        onNotifyMessage(err.message ?: "Unlock failed", true)
+                                        onNotifyMessage(err.message ?: "Could not configure sync", true)
                                     }
                                     busy = false
                                 }
                             },
                             shape = CircleShape,
                         ) {
-                            Text("Unlock")
+                            Text(if (config.enabled) "Update & Sync" else "Enable Sync")
                         }
-                    } else {
+
+                        if (config.enabled) {
+                            if (syncStatus.needsUnlock) {
+                                OutlinedButton(
+                                    enabled = !busy && syncPassword.isNotEmpty(),
+                                    onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            onUnlockSync(syncPassword).onSuccess {
+                                                syncPassword = ""
+                                                configExpanded = false
+                                            }.onFailure { err ->
+                                                onNotifyMessage(err.message ?: "Unlock failed", true)
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Unlock")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    enabled = !busy && !syncStatus.isSyncing,
+                                    onClick = onSyncNow,
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Sync now")
+                                }
+                            }
+
+                            TextButton(
+                                enabled = !busy && !syncStatus.isSyncing,
+                                onClick = onDisableSync,
+                                shape = CircleShape,
+                            ) {
+                                Text("Disable")
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = config.enabled && !configExpanded,
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+            ) {
+                FlowRow(
+                    modifier = Modifier.padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (!syncStatus.needsUnlock) {
                         OutlinedButton(
                             enabled = !busy && !syncStatus.isSyncing,
                             onClick = onSyncNow,
@@ -1358,7 +1240,6 @@ private fun CrossDeviceSyncSection(
                             Text("Sync now")
                         }
                     }
-
                     TextButton(
                         enabled = !busy && !syncStatus.isSyncing,
                         onClick = onDisableSync,
@@ -1368,6 +1249,349 @@ private fun CrossDeviceSyncSection(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EncryptedBackupSection(
+    platform: SettingsPlatformActions,
+    onExportBackup: suspend (String) -> Result<String>,
+    onImportBackup: suspend (String, String, ImportMode) -> Result<Unit>,
+    onNotifyMessage: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+
+    var activeTab by rememberSaveable { mutableStateOf(BackupTab.EXPORT) }
+    var exportPassword by rememberSaveable { mutableStateOf("") }
+    var importSource by rememberSaveable { mutableStateOf("") }
+    var importPassword by rememberSaveable { mutableStateOf("") }
+    var importMode by rememberSaveable { mutableStateOf(ImportMode.MERGE) }
+    var working by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+
+    SectionCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Lock,
+        title = "Encrypted backup",
+        subtitle = "Tracks, history, blocked tags & filters.",
+        trailing = {
+            BackupSegmentedToggle(
+                selectedTab = activeTab,
+                onSelectTab = { activeTab = it },
+            )
+        },
+    ) {
+        Column {
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.97f,
+                        animationSpec = ExpressiveFloatSpring,
+                    )) togetherWith fadeOut(tween(120)) using SizeTransform(clip = true) { initialSize, targetSize ->
+                        if (targetSize.height < initialSize.height) {
+                            ExpressiveCollapseSpring
+                        } else {
+                            ExpressiveSizeSpring
+                        }
+                    }
+                },
+                label = "backupTabTransition",
+            ) { tab ->
+                when (tab) {
+                    BackupTab.EXPORT -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = exportPassword,
+                            onValueChange = { exportPassword = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("backup_export_password"),
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors = settingsOutlinedTextFieldColors(),
+                            placeholder = { Text("Backup password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                enabled = !working && exportPassword.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        working = true
+                                        statusText = null
+                                        val encrypted = onExportBackup(exportPassword)
+                                        encrypted.onSuccess { text ->
+                                            val suggested = "dawngasm-backup-${Clock.nowEpochMillis()}.txt"
+                                            platform.saveBackupFile(suggested, text) { saveResult ->
+                                                saveResult.onSuccess { msg ->
+                                                    statusText = msg
+                                                    onNotifyMessage(msg, false)
+                                                }.onFailure { err ->
+                                                    val msg = err.message ?: "Failed to save backup file"
+                                                    statusText = msg
+                                                    onNotifyMessage(msg, true)
+                                                }
+                                            }
+                                        }.onFailure { err ->
+                                            val msg = err.message ?: "Export failed"
+                                            statusText = msg
+                                            onNotifyMessage(msg, true)
+                                        }
+                                        working = false
+                                    }
+                                },
+                                shape = CircleShape,
+                            ) {
+                                Text("Save file")
+                            }
+                            OutlinedButton(
+                                enabled = !working && exportPassword.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        working = true
+                                        statusText = null
+                                        onExportBackup(exportPassword)
+                                            .onSuccess { text ->
+                                                clipboard.setText(AnnotatedString(text))
+                                                statusText = "Encrypted backup copied to clipboard"
+                                                onNotifyMessage("Encrypted backup copied", false)
+                                            }
+                                            .onFailure { err ->
+                                                val msg = err.message ?: "Export failed"
+                                                statusText = msg
+                                                onNotifyMessage(msg, true)
+                                            }
+                                        working = false
+                                    }
+                                },
+                                shape = CircleShape,
+                            ) {
+                                Text("Copy text")
+                            }
+                        }
+                    }
+
+                    BackupTab.IMPORT -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = importSource,
+                            onValueChange = { importSource = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("backup_import_source"),
+                            maxLines = 3,
+                            shape = MaterialTheme.shapes.large,
+                            colors = settingsOutlinedTextFieldColors(),
+                            placeholder = { Text("Paste DAWNGASM-ENC-V1:... text, link, or file path") },
+                        )
+                        OutlinedTextField(
+                            value = importPassword,
+                            onValueChange = { importPassword = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("backup_import_password"),
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors = settingsOutlinedTextFieldColors(),
+                            placeholder = { Text("Decryption password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                InputChip(
+                                    selected = importMode == ImportMode.MERGE,
+                                    onClick = { importMode = ImportMode.MERGE },
+                                    label = { Text("Merge") },
+                                )
+                                InputChip(
+                                    selected = importMode == ImportMode.REPLACE,
+                                    onClick = { importMode = ImportMode.REPLACE },
+                                    label = { Text("Replace") },
+                                )
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                enabled = !working && importSource.isNotBlank() && importPassword.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        working = true
+                                        statusText = null
+                                        onImportBackup(importSource, importPassword, importMode)
+                                            .onSuccess {
+                                                statusText = "Backup imported (${importMode.name.lowercase()})"
+                                                importSource = ""
+                                                importPassword = ""
+                                            }
+                                            .onFailure { err ->
+                                                val msg = err.message ?: "Import failed"
+                                                statusText = msg
+                                                onNotifyMessage(msg, true)
+                                            }
+                                        working = false
+                                    }
+                                },
+                                shape = CircleShape,
+                            ) {
+                                Text("Import")
+                            }
+                            if (platform.canPickBackupFiles()) {
+                                OutlinedButton(
+                                    enabled = !working,
+                                    onClick = {
+                                        platform.pickBackupFile { result ->
+                                            result.onSuccess { content ->
+                                                importSource = content
+                                                statusText = "Backup file loaded — enter password to import"
+                                            }.onFailure { err ->
+                                                val msg = err.message ?: "Could not read file"
+                                                statusText = msg
+                                                onNotifyMessage(msg, true)
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Choose file")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = working,
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = statusText != null,
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
+            ) {
+                statusText?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupSegmentedToggle(
+    selectedTab: BackupTab,
+    onSelectTab: (BackupTab) -> Unit,
+) {
+    val style = LocalDawngasmVisualStyle.current
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackupTab.entries.forEach { tab ->
+                val selected = tab == selectedTab
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onSelectTab(tab) },
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSection(
+    appVersion: String,
+    modifier: Modifier = Modifier,
+) {
+    val style = LocalDawngasmVisualStyle.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(7.dp)
+                        .size(16.dp),
+                )
+            }
+            Text(
+                text = "Dawngasm",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Version $appVersion",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -1383,22 +1607,39 @@ private fun settingsOutlinedTextFieldColors(): TextFieldColors {
 }
 
 @Composable
+private fun SectionHairline() {
+    val style = LocalDawngasmVisualStyle.current
+    HorizontalDivider(
+        color = if (style.isPrototype) {
+            style.borderSubtle
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        },
+    )
+}
+
+@Composable
 private fun SectionCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val style = LocalDawngasmVisualStyle.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -1408,32 +1649,35 @@ private fun SectionCard(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier
-                            .padding(9.dp)
-                            .size(20.dp),
+                            .padding(8.dp)
+                            .size(18.dp),
                     )
                 }
-                Spacer(modifier = Modifier.size(12.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Spacer(modifier = Modifier.size(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = subtitleColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (trailing != null) {
+                    Spacer(modifier = Modifier.size(8.dp))
+                    trailing()
+                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(
-                color = if (style.isPrototype) {
-                    style.borderSubtle
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                },
-            )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            SectionHairline()
+            Spacer(modifier = Modifier.height(12.dp))
             content()
         }
     }

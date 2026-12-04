@@ -3,7 +3,6 @@ package dev.dawngasm.app.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -15,6 +14,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -120,9 +121,12 @@ fun MiniPlayer(
             initialOffsetY = { it },
         ) + fadeIn(animationSpec = tween(160)),
         exit = slideOutVertically(
-            animationSpec = tween(160),
+            animationSpec = spring(
+                dampingRatio = 0.85f,
+                stiffness = 700f,
+            ),
             targetOffsetY = { it },
-        ) + fadeOut(animationSpec = tween(110)),
+        ) + fadeOut(animationSpec = tween(120)),
         modifier = modifier,
     ) {
         player.currentTrack?.let { track ->
@@ -199,12 +203,6 @@ private fun MiniPlayerBody(
                 vertical = Dimens.MiniPlayerBottomMargin,
             )
             .offset { IntOffset(0, dragOffsetY.roundToInt()) }
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.6f,
-                    stiffness = 900f,
-                ),
-            )
             .clip(cardShape)
             .pointerInput(track.id) {
                 detectVerticalDragGestures(
@@ -377,7 +375,13 @@ private fun MiniPlayerBody(
                         AnimatedContent(
                             targetState = player.isPlaying,
                             transitionSpec = {
-                                fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                                (fadeIn(tween(140)) + scaleIn(
+                                    initialScale = 0.75f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.6f,
+                                        stiffness = 800f,
+                                    ),
+                                )) togetherWith (fadeOut(tween(90)) + scaleOut(targetScale = 0.75f))
                             },
                             label = "playPauseIcon",
                         ) { playing ->
@@ -426,7 +430,7 @@ private fun MiniPlayerBody(
                 ) + fadeIn(animationSpec = tween(140)),
                 exit = shrinkVertically(
                     animationSpec = spring(
-                        dampingRatio = 0.6f,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = 900f,
                     ),
                 ) + fadeOut(animationSpec = tween(90)),
