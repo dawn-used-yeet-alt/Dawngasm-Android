@@ -53,7 +53,7 @@ class HotaudioStreamState internal constructor(
     @Volatile var generation: Int = 0
 
     internal val revision = MutableStateFlow(0L)
-    @Volatile internal var wakeCallback: (() -> Unit)? = null
+    @Volatile var wakeCallback: (() -> Unit)? = null
 
     internal fun notifyChange() {
         revision.update { it + 1L }
