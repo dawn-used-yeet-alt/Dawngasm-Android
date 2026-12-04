@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.dawngasm.app.data.UpdateDownloadState
 import dev.dawngasm.app.platform.DawngasmActions
 import dev.dawngasm.app.platform.PlatformBackHandler
 import dev.dawngasm.app.platform.SettingsPlatformActions
@@ -70,6 +71,7 @@ import dev.dawngasm.app.ui.components.PillTabs
 import dev.dawngasm.app.ui.components.SearchFab
 import dev.dawngasm.app.ui.components.SearchRow
 import dev.dawngasm.app.ui.components.SearchSheet
+import dev.dawngasm.app.ui.components.UpdateDialogOverlay
 import dev.dawngasm.app.ui.screens.HomeScreen
 import dev.dawngasm.app.ui.screens.LibraryScreen
 import dev.dawngasm.app.ui.screens.SettingsScreen
@@ -166,6 +168,10 @@ fun DawngasmApp(
         }
     }
 
+    LaunchedEffect(appVersion) {
+        actions.checkForUpdates(currentVersion = appVersion, manual = false)
+    }
+
     LaunchedEffect(commands) {
         commands.collect { command ->
             when (command) {
@@ -193,7 +199,15 @@ fun DawngasmApp(
         actions.seekTo((progress.positionMs + deltaMs).coerceIn(0L, duration))
     }
 
+    val updateBusy = state.updater.downloadState is UpdateDownloadState.Downloading ||
+        state.updater.downloadState is UpdateDownloadState.Installing
+
     fun handleEscape(): Boolean = when {
+        state.updater.availableUpdate != null -> {
+            if (!updateBusy) actions.dismissUpdatePrompt(false)
+            true
+        }
+
         isPlayerExpanded -> {
             isPlayerExpanded = false
             true
@@ -280,8 +294,15 @@ fun DawngasmApp(
         }
     }
 
-    PlatformBackHandler(enabled = isPlayerExpanded || selectedTab != NavigationTab.Home || state.canGoBack) {
-        if (isPlayerExpanded) {
+    PlatformBackHandler(
+        enabled = state.updater.availableUpdate != null ||
+            isPlayerExpanded ||
+            selectedTab != NavigationTab.Home ||
+            state.canGoBack,
+    ) {
+        if (state.updater.availableUpdate != null) {
+            if (!updateBusy) actions.dismissUpdatePrompt(false)
+        } else if (isPlayerExpanded) {
             isPlayerExpanded = false
         } else if (selectedTab != NavigationTab.Home) {
             selectedTab = NavigationTab.Home
@@ -361,9 +382,13 @@ fun DawngasmApp(
                 hotaudioConnected = state.hotaudioConnected,
                 audiochanConnected = state.audiochanConnected,
                 mediaSessionServiceEnabled = state.mediaSessionServiceEnabled,
+                autoUpdateCheckEnabled = state.updater.autoCheckEnabled,
+                isCheckingUpdates = state.updater.isChecking,
                 theme = state.theme,
                 syncStatus = state.syncStatus,
                 onToggleMediaSessionService = actions::toggleMediaSessionService,
+                onToggleAutoUpdateCheck = actions::toggleAutoUpdateCheck,
+                onCheckForUpdates = { actions.checkForUpdates(currentVersion = appVersion, manual = true) },
                 onThemeChange = actions::setTheme,
                 onClearHotaudioClearance = actions::clearHotaudioClearance,
                 onClearAudiochanClearance = actions::clearAudiochanClearance,
@@ -673,6 +698,13 @@ fun DawngasmApp(
         } else if (searchOpen) {
             searchSheet(false)
         }
+
+        UpdateDialogOverlay(
+            update = state.updater.availableUpdate,
+            downloadState = state.updater.downloadState,
+            onUpdate = actions::startUpdateDownload,
+            onDismiss = actions::dismissUpdatePrompt,
+        )
     }
 }
 

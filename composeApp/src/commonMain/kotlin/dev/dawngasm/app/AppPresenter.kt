@@ -16,6 +16,8 @@ import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncEngine
 import dev.dawngasm.app.data.SyncStatus
 import dev.dawngasm.app.data.TrackDownloader
+import dev.dawngasm.app.data.UpdateCoordinator
+import dev.dawngasm.app.data.UpdaterState
 import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.AuthorSuggestion
@@ -117,6 +119,13 @@ class AppPresenter(
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 16)
     val messages: SharedFlow<UiMessage> = _messages.asSharedFlow()
 
+    private val updateCoordinator = UpdateCoordinator(
+        prefs = prefs,
+        scope = scope,
+        onStateChanged = { next -> _uiState.update { it.copy(updater = next) } },
+        onMessage = { text, isError -> emitMessage(text, isError = isError) },
+    )
+
     private var feedJob: Job? = null
     private var feedPage = 0
     private var feedGeneration = 0L
@@ -199,6 +208,7 @@ class AppPresenter(
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
             theme = prefs.theme(),
             syncStatus = SyncStatus(config = prefs.syncConfig()),
+            updater = UpdaterState(autoCheckEnabled = prefs.autoUpdateCheckEnabled()),
         )
     }
 
@@ -715,6 +725,22 @@ class AppPresenter(
         if (_uiState.value.theme == theme) return
         prefs.saveTheme(theme)
         _uiState.update { it.copy(theme = theme) }
+    }
+
+    override fun toggleAutoUpdateCheck(enabled: Boolean) {
+        updateCoordinator.toggleAutoCheck(enabled)
+    }
+
+    override fun checkForUpdates(currentVersion: String, manual: Boolean) {
+        updateCoordinator.checkForUpdates(currentVersion = currentVersion, manual = manual)
+    }
+
+    override fun startUpdateDownload() {
+        updateCoordinator.startDownloadAndInstall()
+    }
+
+    override fun dismissUpdatePrompt(suppressForRelease: Boolean) {
+        updateCoordinator.dismissPrompt(suppressForRelease = suppressForRelease)
     }
 
     // --- playback -----------------------------------------------------------

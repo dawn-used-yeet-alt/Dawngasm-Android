@@ -9,6 +9,7 @@ import dev.dawngasm.app.data.HotaudioRuntime
 import dev.dawngasm.app.data.Network
 import dev.dawngasm.app.data.PlatformFileOps
 import dev.dawngasm.app.data.PlatformSecureStorage
+import dev.dawngasm.app.data.UpdatePlatformSupport
 
 /**
  * Initializes the hotaudio native runtime before any Activity or network call.
@@ -21,6 +22,7 @@ class DawngasmApplication : Application() {
         PlatformFileOps.setCacheDir(cacheDir.absolutePath)
         PlatformFileOps.setDataDir(filesDir.absolutePath)
         PlatformSecureStorage.init(this)
+        UpdatePlatformSupport.init(this)
         if (HotaudioBridgeProvider.bridge == null) {
             HotaudioBridgeProvider.bridge = AndroidHotaudioBridge()
         }
