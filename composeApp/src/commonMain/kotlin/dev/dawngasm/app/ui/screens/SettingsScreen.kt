@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -119,6 +120,11 @@ private const val TAG_LOOKUP_DEBOUNCE_MS = 180L
 private val ExpressiveSizeSpring = spring<IntSize>(
     dampingRatio = 0.6f,
     stiffness = 800f,
+)
+
+private val ExpressiveCollapseSpring = spring<IntSize>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 900f,
 )
 
 private val ExpressiveFloatSpring = spring<Float>(
@@ -652,7 +658,7 @@ private fun BlockedTagsSection(
             AnimatedVisibility(
                 visible = tagSuggestions.isNotEmpty(),
                 enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1043,8 +1049,8 @@ private fun CrossDeviceSyncSection(
 
             AnimatedVisibility(
                 visible = configExpanded,
-                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -1070,8 +1076,8 @@ private fun CrossDeviceSyncSection(
 
                     AnimatedVisibility(
                         visible = selectedBackend == SyncBackendType.GITHUB_GIST,
-                        enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                        exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                        enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                        exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
                     ) {
                         OutlinedTextField(
                             value = gistFilename,
@@ -1086,8 +1092,8 @@ private fun CrossDeviceSyncSection(
 
                     AnimatedVisibility(
                         visible = selectedBackend != SyncBackendType.READ_ONLY_LINK,
-                        enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                        exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                        enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                        exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
                     ) {
                         OutlinedTextField(
                             value = authToken,
@@ -1207,8 +1213,8 @@ private fun CrossDeviceSyncSection(
 
             AnimatedVisibility(
                 visible = config.enabled && !configExpanded,
-                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1278,8 +1284,12 @@ private fun EncryptedBackupSection(
                     (fadeIn(tween(180)) + scaleIn(
                         initialScale = 0.97f,
                         animationSpec = ExpressiveFloatSpring,
-                    )) togetherWith fadeOut(tween(120)) using SizeTransform(clip = true) { _, _ ->
-                        ExpressiveSizeSpring
+                    )) togetherWith fadeOut(tween(120)) using SizeTransform(clip = true) { initialSize, targetSize ->
+                        if (targetSize.height < initialSize.height) {
+                            ExpressiveCollapseSpring
+                        } else {
+                            ExpressiveSizeSpring
+                        }
                     }
                 },
                 label = "backupTabTransition",
@@ -1464,8 +1474,8 @@ private fun EncryptedBackupSection(
 
             AnimatedVisibility(
                 visible = working,
-                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
@@ -1475,8 +1485,8 @@ private fun EncryptedBackupSection(
 
             AnimatedVisibility(
                 visible = statusText != null,
-                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
-                exit = fadeOut() + shrinkVertically(animationSpec = ExpressiveSizeSpring),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 statusText?.let { msg ->
                     Text(

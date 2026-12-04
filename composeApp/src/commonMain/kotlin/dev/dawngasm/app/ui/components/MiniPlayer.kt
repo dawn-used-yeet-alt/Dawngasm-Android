@@ -430,7 +430,7 @@ private fun MiniPlayerBody(
                 ) + fadeIn(animationSpec = tween(140)),
                 exit = shrinkVertically(
                     animationSpec = spring(
-                        dampingRatio = 0.6f,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = 900f,
                     ),
                 ) + fadeOut(animationSpec = tween(90)),

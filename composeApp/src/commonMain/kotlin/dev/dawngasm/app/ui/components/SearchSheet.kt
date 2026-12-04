@@ -303,7 +303,7 @@ fun SearchSheet(
                 ),
                 exit = shrinkVertically(
                     animationSpec = spring(
-                        dampingRatio = 0.7f,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = 900f,
                     ),
                     shrinkTowards = Alignment.Top,
@@ -497,7 +497,7 @@ fun SearchSheet(
                     ),
                     exit = shrinkVertically(
                         animationSpec = spring(
-                            dampingRatio = 0.7f,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = 900f,
                         ),
                     ) + fadeOut(tween(120)) + scaleOut(targetScale = 0.96f),

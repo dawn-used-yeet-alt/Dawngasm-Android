@@ -1,7 +1,9 @@
 package dev.dawngasm.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -103,9 +105,9 @@ fun HotaudioClearanceScreen(
                     stiffness = 800f,
                 ),
             ),
-            exit = fadeOut() + shrinkVertically(
+            exit = fadeOut(tween(120)) + shrinkVertically(
                 animationSpec = spring(
-                    dampingRatio = 0.7f,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = 900f,
                 ),
             ),
