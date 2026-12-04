@@ -84,13 +84,7 @@ fun PillTabs(
         shape = CircleShape,
         color = containerColor,
         border = if (style.isPrototype) {
-            BorderStroke(
-                width = 1.dp,
-                brush = floatingGlassBorderBrush(
-                    borderColor = style.pillTabsBorder,
-                    topSheenColor = style.pillTabsTopSheen,
-                ),
-            )
+            BorderStroke(1.dp, style.pillTabsBorder)
         } else {
             null
         },

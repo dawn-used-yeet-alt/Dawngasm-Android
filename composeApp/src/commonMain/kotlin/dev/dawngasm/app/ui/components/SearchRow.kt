@@ -79,13 +79,7 @@ fun SearchRow(
         shape = CircleShape,
         color = containerColor,
         border = if (style.isPrototype) {
-            BorderStroke(
-                width = 1.dp,
-                brush = floatingGlassBorderBrush(
-                    borderColor = style.searchBarBorder,
-                    topSheenColor = style.searchBarTopSheen,
-                ),
-            )
+            BorderStroke(1.dp, style.searchBarBorder)
         } else {
             null
         },

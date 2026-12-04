@@ -24,7 +24,7 @@ private val LEAD_TAG_REGEX = Regex("^\\[[^\\]]*4[^\\]]*\\]$", RegexOption.IGNORE
 
 /**
  * Highlights bracketed tags and the leading audience tag (e.g. `[F4M]`) in
- * track titles to match the Midnight Rose prototype.
+ * track titles to match the Saikou prototype.
  */
 fun formatPrototypeTitle(
     title: String,
@@ -55,15 +55,6 @@ fun formatPrototypeTitle(
         append(title.substring(cursor))
     }
 }
-
-fun floatingGlassBorderBrush(
-    borderColor: Color,
-    topSheenColor: Color,
-): Brush = Brush.verticalGradient(
-    0f to topSheenColor,
-    0.38f to borderColor,
-    1f to borderColor,
-)
 
 /**
  * Masks list items at the top centerline of the floating frosted topbar so

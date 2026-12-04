@@ -245,13 +245,7 @@ private fun MiniPlayerBody(
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
         border = if (style.isPrototype) {
-            BorderStroke(
-                width = 1.dp,
-                brush = floatingGlassBorderBrush(
-                    borderColor = style.miniPlayerBorder,
-                    topSheenColor = style.pillTabsTopSheen,
-                ),
-            )
+            BorderStroke(1.dp, style.miniPlayerBorder)
         } else {
             null
         },
