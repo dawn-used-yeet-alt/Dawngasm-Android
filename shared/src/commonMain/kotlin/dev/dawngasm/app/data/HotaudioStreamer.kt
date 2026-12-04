@@ -11,10 +11,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class HotaudioStreamSpec(
     val trackId: String,
@@ -47,6 +51,14 @@ class HotaudioStreamState internal constructor(
 
     /** Incremented at the start of every IP-family attempt. */
     @Volatile var generation: Int = 0
+
+    internal val revision = MutableStateFlow(0L)
+    @Volatile var wakeCallback: (() -> Unit)? = null
+
+    internal fun notifyChange() {
+        revision.update { it + 1L }
+        wakeCallback?.invoke()
+    }
 }
 
 /**
@@ -214,6 +226,7 @@ object HotaudioStreamer {
         if (bridge == null) {
             state.error = ResolveException("hotaudio native bridge is not configured")
             state.done = true
+            state.notifyChange()
             return
         }
 
@@ -279,6 +292,7 @@ object HotaudioStreamer {
                                 )
                             }
                             state.bytesWritten = length
+                            state.notifyChange()
                             lastChangeAt = Clock.nowEpochMillis()
                             if (length > 0L) wroteAnything = true
                         }
@@ -320,6 +334,7 @@ object HotaudioStreamer {
                     state.bytesWritten = PlatformFileOps.fileLength(state.filePath)
                     state.done = true
                     state.error = null
+                    state.notifyChange()
                     runCatching {
                         PlatformFileOps.writeText(
                             markerPathFor(spec),
@@ -402,6 +417,7 @@ object HotaudioStreamer {
 
         state.error = ResolveException(HotaudioErrors.userMessage(lastError))
         state.done = true
+        state.notifyChange()
         PlatformLog.e("HotaudioStreamer", "download failed track=${spec.trackId}: ${state.error?.message}", lastError)
     }
 
@@ -461,24 +477,23 @@ object HotaudioStreamer {
     ): HotaudioStreamState {
         val state = states[spec.trackId]
             ?: throw ResolveException("hotaudio stream was not started")
-        val deadline = Clock.nowEpochMillis() + timeoutMs
 
-        while (true) {
-            state.error?.let { throw it }
-            if (state.bytesWritten > 0L) return state
-            if (state.done) {
-                state.error?.let { throw it }
-                throw ResolveException("hotaudio stream finished without producing audio")
+        if (state.error == null && state.bytesWritten <= 0L && !state.done) {
+            withTimeoutOrNull(timeoutMs) {
+                state.revision.first {
+                    state.error != null || state.bytesWritten > 0L || state.done
+                }
             }
-
-            val now = Clock.nowEpochMillis()
-            if (now > deadline) {
-                throw ResolveException(
-                    "hotaudio stream timed out after ${timeoutMs / 1000}s (family=${state.family})",
-                )
-            }
-            delay(POLL_MS)
         }
+
+        state.error?.let { throw it }
+        if (state.bytesWritten > 0L) return state
+        if (state.done) {
+            throw ResolveException("hotaudio stream finished without producing audio")
+        }
+        throw ResolveException(
+            "hotaudio stream timed out after ${timeoutMs / 1000}s (family=${state.family})",
+        )
     }
 
     suspend fun awaitLead(
@@ -487,12 +502,12 @@ object HotaudioStreamer {
         timeoutMs: Long = 20_000L,
     ): HotaudioStreamState? {
         val state = states[spec.trackId] ?: return null
-        val deadline = Clock.nowEpochMillis() + timeoutMs
-        while (Clock.nowEpochMillis() < deadline) {
-            if (state.bytesWritten >= targetBytes || state.done || state.error != null) {
-                return state
+        if (state.bytesWritten < targetBytes && !state.done && state.error == null) {
+            withTimeoutOrNull(timeoutMs) {
+                state.revision.first {
+                    state.bytesWritten >= targetBytes || state.done || state.error != null
+                }
             }
-            delay(POLL_MS)
         }
         return state
     }
@@ -503,12 +518,13 @@ object HotaudioStreamer {
     ): String {
         val state = states[spec.trackId]
             ?: throw ResolveException("hotaudio stream was not started")
-        val deadline = Clock.nowEpochMillis() + timeoutMs
-        while (!state.done) {
-            if (Clock.nowEpochMillis() > deadline) {
-                throw ResolveException("hotaudio download timed out after ${timeoutMs / 1000}s")
+        if (!state.done) {
+            withTimeoutOrNull(timeoutMs) {
+                state.revision.first { state.done }
             }
-            delay(POLL_MS)
+        }
+        if (!state.done) {
+            throw ResolveException("hotaudio download timed out after ${timeoutMs / 1000}s")
         }
         state.error?.let { throw it }
         if (PlatformFileOps.fileLength(state.filePath) == 0L) {
@@ -525,6 +541,7 @@ object HotaudioStreamer {
         if (state != null && !state.done) {
             state.error = ResolveException("hotaudio stream cancelled")
             state.done = true
+            state.notifyChange()
             PlatformFileOps.deleteFile(state.filePath)
             PlatformFileOps.deleteFile(markerPathFor(state.spec))
         }

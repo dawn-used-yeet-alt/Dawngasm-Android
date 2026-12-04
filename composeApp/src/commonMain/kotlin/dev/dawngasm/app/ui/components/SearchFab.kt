@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.ui.theme.Dimens
@@ -29,7 +29,7 @@ fun SearchFab(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -42,7 +42,11 @@ fun SearchFab(
         onClick = onClick,
         modifier = modifier
             .size(Dimens.FabSize)
-            .scale(scale)
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .testTag("search_fab"),
         shape = CircleShape,
         containerColor = MaterialTheme.colorScheme.primaryContainer,

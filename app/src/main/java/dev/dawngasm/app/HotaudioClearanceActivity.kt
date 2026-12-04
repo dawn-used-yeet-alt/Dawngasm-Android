@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.data.CookieUtils
 import dev.dawngasm.app.data.HotaudioLog
+import dev.dawngasm.app.data.HotaudioRuntime
 import dev.dawngasm.app.ui.screens.HotaudioClearanceScreen
 import dev.dawngasm.app.ui.theme.DawngasmTheme
 
@@ -77,6 +78,7 @@ class HotaudioClearanceActivity : ComponentActivity() {
 
         try {
             net.hotaudio.extractor.setClearance(rawCookie, userAgent)
+            HotaudioRuntime.invalidateClearanceCache()
             HotaudioLog.i("captureClearance: setClearance OK")
         } catch (error: Throwable) {
             HotaudioLog.e("captureClearance: setClearance failed", error)

@@ -45,6 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Background [MediaSessionService] managing audio playback via [ExoPlayer],
@@ -60,10 +61,11 @@ class PlaybackService : MediaSessionService() {
     private val playbackQueue = PlaybackQueue()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var playJob: Job? = null
+    private var decodeCommandJob: Job? = null
     private val playGeneration = AtomicLong(0)
 
     private val headerFactory by lazy { HeaderDataSourceFactory(this, Network.client) }
-    private val resolver by lazy { AudioResolver(this) }
+    private val resolver by lazy { AudioResolver.shared(this) }
     private val downloader by lazy { AndroidTrackDownloader(this) }
     private val prefs by lazy { AppPreferences(this) }
 
@@ -165,6 +167,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         HotaudioLog.i("PlaybackService.onDestroy")
         serviceScope.cancel()
+        decodeCommandJob?.cancel()
         playJob?.cancel()
         HotaudioStreamer.cancelAll()
         mediaSession?.run {
@@ -352,14 +355,22 @@ class PlaybackService : MediaSessionService() {
                 COMMAND_PLAY_TRACK -> {
                     val trackJson = args.getString(KEY_TRACK_JSON)
                     if (trackJson != null) {
-                        val track = TrackJson.fromJson(trackJson)
                         val queueJson = args.getString(KEY_QUEUE_JSON)
-                        val queue = TrackJson.listFromJson(queueJson).ifEmpty { listOf(track) }
-                        playTrack(track, queue)
+                        decodeCommandJob?.cancel()
+                        decodeCommandJob = serviceScope.launch {
+                            val (track, queue) = withContext(Dispatchers.Default) {
+                                val decodedTrack = TrackJson.fromJson(trackJson)
+                                val decodedQueue = TrackJson.listFromJson(queueJson)
+                                    .ifEmpty { listOf(decodedTrack) }
+                                decodedTrack to decodedQueue
+                            }
+                            playTrack(track, queue)
+                        }
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 COMMAND_DISMISS -> {
+                    decodeCommandJob?.cancel()
                     playJob?.cancel()
                     playbackQueue.clear()
                     exoPlayer.stop()

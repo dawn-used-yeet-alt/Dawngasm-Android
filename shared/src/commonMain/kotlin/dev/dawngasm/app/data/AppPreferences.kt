@@ -134,6 +134,12 @@ class AppPreferences(private val settings: Settings) {
         )
     }
 
+    fun syncHistoryDirty(): Boolean = settings.getBoolean(KEY_SYNC_HISTORY_DIRTY, false)
+
+    fun saveSyncHistoryDirty(dirty: Boolean) {
+        settings.putBoolean(KEY_SYNC_HISTORY_DIRTY, dirty)
+    }
+
     fun downloads(): List<Track> = TrackJson.listFromJson(settings.getStringOrNull(KEY_DOWNLOADS))
 
     fun saveDownloads(tracks: List<Track>) {
@@ -216,6 +222,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_WINDOW_MAXIMIZED = "window_maximized"
         const val KEY_SYNC_CONFIG = "sync_config_v1"
         const val KEY_SYNC_METADATA = "sync_metadata_v1"
+        const val KEY_SYNC_HISTORY_DIRTY = "sync_history_dirty_v1"
         const val KEY_AUTO_UPDATE_CHECK = "auto_update_check_v1"
         const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version_v1"
     }

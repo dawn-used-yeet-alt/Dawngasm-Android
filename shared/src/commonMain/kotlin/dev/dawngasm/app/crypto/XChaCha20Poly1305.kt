@@ -118,10 +118,32 @@ internal object XChaCha20Poly1305 {
         input: ByteArray,
     ): ByteArray {
         val out = ByteArray(input.size)
+        if (input.isEmpty()) return out
+        val initial = IntArray(16)
+        CONSTANTS.copyInto(initial)
+        for (i in 0 until 8) initial[4 + i] = loadLe32(key, i * 4)
+        for (i in 0 until 3) initial[13 + i] = loadLe32(nonce12, i * 4)
+        val working = IntArray(16)
+        val block = ByteArray(64)
+
         var counter = initialCounter
         var offset = 0
         while (offset < input.size) {
-            val block = chaCha20Block(key, counter++, nonce12)
+            initial[12] = counter++
+            initial.copyInto(working)
+            repeat(10) {
+                quarterRound(working, 0, 4, 8, 12)
+                quarterRound(working, 1, 5, 9, 13)
+                quarterRound(working, 2, 6, 10, 14)
+                quarterRound(working, 3, 7, 11, 15)
+                quarterRound(working, 0, 5, 10, 15)
+                quarterRound(working, 1, 6, 11, 12)
+                quarterRound(working, 2, 7, 8, 13)
+                quarterRound(working, 3, 4, 9, 14)
+            }
+            for (i in 0 until 16) {
+                writeLe32(block, i * 4, working[i] + initial[i])
+            }
             val n = minOf(64, input.size - offset)
             for (i in 0 until n) {
                 out[offset + i] = (input[offset + i].toInt() xor block[i].toInt()).toByte()

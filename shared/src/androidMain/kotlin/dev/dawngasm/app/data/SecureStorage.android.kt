@@ -24,7 +24,11 @@ actual object PlatformSecureStorage : SecureStorage {
     @Volatile
     private var prefs: SharedPreferences? = null
 
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     private val memoryFallback = mutableMapOf<String, String>()
+    private val decryptedCache = mutableMapOf<String, String>()
 
     fun init(context: Context) {
         synchronized(lock) {
@@ -35,6 +39,7 @@ actual object PlatformSecureStorage : SecureStorage {
     }
 
     actual override fun getString(key: String): String? = synchronized(lock) {
+        decryptedCache[key]?.let { return it }
         val sp = prefs ?: return memoryFallback[key]
         val encoded = sp.getString(key, null) ?: return memoryFallback[key]
         return runCatching {
@@ -44,7 +49,9 @@ actual object PlatformSecureStorage : SecureStorage {
             val ct = raw.copyOfRange(GCM_IV_BYTES, raw.size)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.doFinal(ct).decodeToString()
+            val plain = cipher.doFinal(ct).decodeToString()
+            decryptedCache[key] = plain
+            plain
         }.getOrElse { error ->
             PlatformLog.w("SecureStorage", "Failed to decrypt key $key: ${error.message}")
             memoryFallback[key]
@@ -53,6 +60,7 @@ actual object PlatformSecureStorage : SecureStorage {
 
     actual override fun putString(key: String, value: String) {
         synchronized(lock) {
+            decryptedCache[key] = value
             val sp = prefs
             if (sp == null) {
                 memoryFallback[key] = value
@@ -81,15 +89,20 @@ actual object PlatformSecureStorage : SecureStorage {
 
     actual override fun remove(key: String) {
         synchronized(lock) {
+            decryptedCache.remove(key)
             memoryFallback.remove(key)
             prefs?.edit()?.remove(key)?.apply()
         }
     }
 
     private fun getOrCreateKey(): SecretKey {
+        cachedKey?.let { return it }
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existing != null) return existing
+        if (existing != null) {
+            cachedKey = existing
+            return existing
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
         val spec = KeyGenParameterSpec.Builder(
@@ -101,6 +114,6 @@ actual object PlatformSecureStorage : SecureStorage {
             .setKeySize(256)
             .build()
         generator.init(spec)
-        return generator.generateKey()
+        return generator.generateKey().also { cachedKey = it }
     }
 }

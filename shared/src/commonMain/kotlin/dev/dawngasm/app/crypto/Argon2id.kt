@@ -49,16 +49,16 @@ internal object Argon2id {
         }
         val h0 = h0Digest.finish()
 
-        val memory = Array(memoryBlocks) { LongArray(BLOCK_QWORDS) }
+        val memory = LongArray(memoryBlocks * BLOCK_QWORDS)
         val h0WithIndices = ByteArray(h0.size + 8)
         h0.copyInto(h0WithIndices)
 
         for (lane in 0 until parallelism) {
             writeInt32LE(h0WithIndices, h0.size + 4, lane)
             writeInt32LE(h0WithIndices, h0.size, 0)
-            bytesToBlock(blake2bLong(BLOCK_BYTES, h0WithIndices), memory[lane * laneLength])
+            bytesToBlock(blake2bLong(BLOCK_BYTES, h0WithIndices), memory, (lane * laneLength) * BLOCK_QWORDS)
             writeInt32LE(h0WithIndices, h0.size, 1)
-            bytesToBlock(blake2bLong(BLOCK_BYTES, h0WithIndices), memory[lane * laneLength + 1])
+            bytesToBlock(blake2bLong(BLOCK_BYTES, h0WithIndices), memory, (lane * laneLength + 1) * BLOCK_QWORDS)
         }
 
         val tmpBlock = LongArray(BLOCK_QWORDS)
@@ -100,13 +100,13 @@ internal object Argon2id {
                                 while (addrCounter < neededCounter) {
                                     addrCounter++
                                     addrInput[6] = addrCounter
-                                    compressG(addrZero, addrInput, addrMid, rBlock)
-                                    compressG(addrZero, addrMid, addrBlock, rBlock)
+                                    compressG(addrZero, 0, addrInput, 0, addrMid, 0, rBlock)
+                                    compressG(addrZero, 0, addrMid, 0, addrBlock, 0, rBlock)
                                 }
                             }
                             addrBlock[addrIdx]
                         } else {
-                            memory[prevOffset][0]
+                            memory[prevOffset * BLOCK_QWORDS]
                         }
 
                         val j1 = pseudoRand and 0xFFFF_FFFFL
@@ -135,13 +135,21 @@ internal object Argon2id {
                         val absPos = ((startPos.toLong() + relPos.toLong()) % laneLength.toLong()).toInt()
                         val refOffset = refLane * laneLength + absPos
 
-                        compressG(memory[prevOffset], memory[refOffset], tmpBlock, rBlock)
-                        val dst = memory[currOffset]
+                        compressG(
+                            memory,
+                            prevOffset * BLOCK_QWORDS,
+                            memory,
+                            refOffset * BLOCK_QWORDS,
+                            tmpBlock,
+                            0,
+                            rBlock,
+                        )
+                        val dstBase = currOffset * BLOCK_QWORDS
                         if (pass == 0) {
-                            tmpBlock.copyInto(dst)
+                            tmpBlock.copyInto(memory, destinationOffset = dstBase)
                         } else {
                             for (q in 0 until BLOCK_QWORDS) {
-                                dst[q] = dst[q] xor tmpBlock[q]
+                                memory[dstBase + q] = memory[dstBase + q] xor tmpBlock[q]
                             }
                         }
                     }
@@ -151,9 +159,9 @@ internal object Argon2id {
 
         val finalBlock = LongArray(BLOCK_QWORDS)
         for (lane in 0 until parallelism) {
-            val last = memory[lane * laneLength + laneLength - 1]
+            val lastBase = (lane * laneLength + laneLength - 1) * BLOCK_QWORDS
             for (q in 0 until BLOCK_QWORDS) {
-                finalBlock[q] = finalBlock[q] xor last[q]
+                finalBlock[q] = finalBlock[q] xor memory[lastBase + q]
             }
         }
 
@@ -193,16 +201,24 @@ internal object Argon2id {
         return (areaSize.toLong() - 1L - y).toInt()
     }
 
-    private fun compressG(x: LongArray, y: LongArray, out: LongArray, r: LongArray) {
+    private fun compressG(
+        x: LongArray,
+        xOffset: Int,
+        y: LongArray,
+        yOffset: Int,
+        out: LongArray,
+        outOffset: Int,
+        r: LongArray,
+    ) {
         for (i in 0 until BLOCK_QWORDS) {
-            val v = x[i] xor y[i]
+            val v = x[xOffset + i] xor y[yOffset + i]
             r[i] = v
-            out[i] = v
+            out[outOffset + i] = v
         }
 
         // Row-wise P
         for (i in 0 until 8) {
-            val b = i * 16
+            val b = outOffset + i * 16
             permP(
                 out,
                 b + 0, b + 1, b + 2, b + 3,
@@ -214,7 +230,7 @@ internal object Argon2id {
 
         // Column-wise P
         for (i in 0 until 8) {
-            val b = i * 2
+            val b = outOffset + i * 2
             permP(
                 out,
                 b + 0, b + 1, b + 16, b + 17,
@@ -225,7 +241,7 @@ internal object Argon2id {
         }
 
         for (i in 0 until BLOCK_QWORDS) {
-            out[i] = out[i] xor r[i]
+            out[outOffset + i] = out[outOffset + i] xor r[i]
         }
     }
 
@@ -299,10 +315,10 @@ internal object Argon2id {
         dst[off + 3] = ((value ushr 24) and 0xFF).toByte()
     }
 
-    private fun bytesToBlock(src: ByteArray, dst: LongArray) {
+    private fun bytesToBlock(src: ByteArray, dst: LongArray, dstOffset: Int) {
         for (i in 0 until BLOCK_QWORDS) {
             val off = i shl 3
-            dst[i] = (src[off].toLong() and 0xFFL) or
+            dst[dstOffset + i] = (src[off].toLong() and 0xFFL) or
                 ((src[off + 1].toLong() and 0xFFL) shl 8) or
                 ((src[off + 2].toLong() and 0xFFL) shl 16) or
                 ((src[off + 3].toLong() and 0xFFL) shl 24) or

@@ -22,27 +22,40 @@ object AudioLinks {
 
     private val tagPattern = Regex("""\[([^\]]{1,48})]""")
 
-    fun normalize(text: String): String = text
-        .replace("\\u002F", "/")
-        .replace("\\u002f", "/")
-        .replace("\\/", "/")
-        .replace("\\_", "_")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&#x2F;", "/")
-        .replace("&#x2f;", "/")
-        .replace("&#47;", "/")
+    fun normalize(text: String): String {
+        val hasSlash = '\\' in text
+        val hasEntity = '&' in text
+        if (!hasSlash && !hasEntity) return text
+        var res = text
+        if (hasSlash) {
+            res = res
+                .replace("\\u002F", "/")
+                .replace("\\u002f", "/")
+                .replace("\\/", "/")
+                .replace("\\_", "_")
+        }
+        if (hasEntity) {
+            res = res
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&apos;", "'")
+                .replace("&#x2F;", "/")
+                .replace("&#x2f;", "/")
+                .replace("&#47;", "/")
+        }
+        return res
+    }
 
     fun cleanUrl(url: String): String {
-        var cleaned = url.trim()
-        while (cleaned.isNotEmpty() && cleaned.last() in ")]>.,;\"'") {
-            cleaned = cleaned.dropLast(1)
+        val trimmed = url.trim()
+        var end = trimmed.length
+        while (end > 0 && trimmed[end - 1] in ")]>.,;\"'") {
+            end--
         }
-        return cleaned
+        return if (end == trimmed.length) trimmed else trimmed.substring(0, end)
     }
 
     /** The first supported link in [postUrl] or [selftext], in host order. */

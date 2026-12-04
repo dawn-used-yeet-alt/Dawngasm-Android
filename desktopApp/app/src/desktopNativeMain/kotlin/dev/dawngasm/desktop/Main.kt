@@ -122,7 +122,7 @@ fun main(args: Array<String>) {
                 GC.schedule()
             }
             val uiState by presenter.uiState.collectAsState()
-            val progress by presenter.progress.collectAsState()
+            val progressState = presenter.progress.collectAsState()
             var clearanceTarget by remember { mutableStateOf<ClearanceTarget?>(null) }
             val settingsActions = remember(presenter) {
                 NativeSettingsPlatformActions(
@@ -136,7 +136,7 @@ fun main(args: Array<String>) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     DawngasmApp(
                         state = uiState,
-                        progress = progress,
+                        progressProvider = { progressState.value },
                         messages = presenter.messages,
                         actions = presenter,
                         settingsPlatform = settingsActions,

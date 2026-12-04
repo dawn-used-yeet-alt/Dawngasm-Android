@@ -10,6 +10,15 @@ object HotaudioRuntime {
     @Volatile
     var tlsReady: Boolean = false
 
+    @Volatile
+    private var lastCookie: String? = null
+
+    @Volatile
+    private var lastUserAgent: String? = null
+
+    @Volatile
+    private var lastFamily: String? = null
+
     var onInitialize: ((Any?) -> Unit)? = null
 
     fun initialize(context: Any? = null) {
@@ -21,7 +30,13 @@ object HotaudioRuntime {
         applyClearance(prefs)
     }
 
-    fun applyClearance(prefs: AppPreferences?) {
+    fun invalidateClearanceCache() {
+        lastCookie = null
+        lastUserAgent = null
+        lastFamily = null
+    }
+
+    fun applyClearance(prefs: AppPreferences?, force: Boolean = false) {
         if (prefs == null) {
             PlatformLog.w("HotaudioRuntime", "applyClearance: no preferences")
             return
@@ -29,10 +44,14 @@ object HotaudioRuntime {
 
         val clearance = prefs.hotaudioClearance()
         if (clearance == null) {
+            lastCookie = null
+            lastUserAgent = null
             PlatformLog.i("HotaudioRuntime", "applyClearance: no saved cf_clearance")
-        } else {
+        } else if (force || clearance.first != lastCookie || clearance.second != lastUserAgent) {
             try {
                 HotaudioBridgeProvider.bridge?.setClearance(clearance.first, clearance.second)
+                lastCookie = clearance.first
+                lastUserAgent = clearance.second
                 PlatformLog.i(
                     "HotaudioRuntime",
                     "applyClearance: OK cookieLen=${clearance.first.length} " +
@@ -44,9 +63,10 @@ object HotaudioRuntime {
         }
 
         val family = prefs.hotaudioIpFamily()
-        if (family != null) {
+        if (family != null && (force || family != lastFamily)) {
             try {
                 HotaudioBridgeProvider.bridge?.setIpFamily(family)
+                lastFamily = family
             } catch (error: Throwable) {
                 PlatformLog.e("HotaudioRuntime", "applyClearance: setIpFamily failed", error)
             }

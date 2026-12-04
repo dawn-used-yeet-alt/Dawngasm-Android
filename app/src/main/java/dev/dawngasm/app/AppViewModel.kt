@@ -74,9 +74,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class AppFeedSnapshot(
     val tracks: List<Track>,
@@ -99,7 +103,7 @@ data class AppFeedSnapshot(
 class AppViewModel(application: Application) : AndroidViewModel(application), DawngasmActions {
     private val prefs = AppPreferences(application)
     private val api = DawngasmApi()
-    private val resolver = AudioResolver(application)
+    private val resolver = AudioResolver.shared(application)
     private val downloader = AndroidTrackDownloader(application)
     private val historyStore = HistoryStore()
     private val syncEngine: SyncEngine
@@ -201,7 +205,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
             if (!_uiState.value.mediaSessionServiceEnabled) return
             when (playbackState) {
                 Player.STATE_BUFFERING -> updatePlayer { copy(isLoading = true) }
-                Player.STATE_READY -> updatePlayer { copy(isLoading = false) }
+                Player.STATE_READY -> {
+                    updatePlayer { copy(isLoading = false) }
+                    syncProgressSnapshot()
+                }
                 Player.STATE_ENDED -> {
                     _progress.value = PlaybackProgress()
                     updatePlayer { copy(isPlaying = false, isLoading = false) }
@@ -276,6 +283,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
                             isLoading = controller.playbackState == Player.STATE_BUFFERING,
                         )
                     }
+                    syncProgressSnapshot()
                 }
                 onReady?.invoke(controller)
             } catch (e: Exception) {
@@ -290,11 +298,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         }
 
         viewModelScope.launch {
-            val loadedHistory = historyStore.load(
-                legacyTracks = prefs.history(),
-                onLegacyMigrated = prefs::clearLegacyHistory,
-            )
-            _uiState.update { it.copy(history = loadedHistory) }
+            val startup = withContext(Dispatchers.IO) {
+                val saved = prefs.saved()
+                val downloads = prefs.downloads()
+                val tree = prefs.downloadTreeUri()
+                val label = downloader.folderLabel(tree)
+                val history = historyStore.load(
+                    legacyTracks = prefs.history(),
+                    onLegacyMigrated = prefs::clearLegacyHistory,
+                )
+                StartupData(saved, downloads, tree, label, history)
+            }
+            _uiState.update { current ->
+                current.copy(
+                    saved = if (current.saved.isEmpty()) {
+                        startup.saved
+                    } else {
+                        (current.saved + startup.saved).distinctBy { it.id }
+                    },
+                    downloads = if (current.downloads.isEmpty()) {
+                        startup.downloads
+                    } else {
+                        (current.downloads + startup.downloads).distinctBy { it.id }
+                    },
+                    downloadFolderLabel = if (current.downloadTreeUri == startup.tree) {
+                        startup.folderLabel
+                    } else {
+                        current.downloadFolderLabel
+                    },
+                    history = startup.history,
+                )
+            }
             if (prefs.syncConfig().enabled) {
                 syncEngine.syncNow()
             }
@@ -308,28 +342,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
 
         loadFeed(reset = true)
         startProgressLoop()
-        HotaudioLog.i("AppViewModel.init: ensuring hotaudio runtime")
-        HotaudioRuntime.initialize(application)
-        HotaudioLog.i(
-            "AppViewModel.init: hotaudio tlsReady=${HotaudioRuntime.isTlsReady()} " +
-                "tlsError=${HotaudioRuntime.tlsError?.message}",
-        )
     }
+
+    private data class StartupData(
+        val saved: List<Track>,
+        val downloads: List<Track>,
+        val tree: String?,
+        val folderLabel: String,
+        val history: List<Track>,
+    )
 
     private fun initialState(): AppUiState {
         val blocked = prefs.blockedTags()
         val tree = prefs.downloadTreeUri()
         return AppUiState(
             isLoading = true,
-            saved = prefs.saved(),
+            saved = emptyList(),
             history = emptyList(),
-            downloads = prefs.downloads(),
+            downloads = emptyList(),
             query = "",
             sort = prefs.sort(),
             window = prefs.window(),
             blockedTags = blocked,
             downloadTreeUri = tree,
-            downloadFolderLabel = downloader.folderLabel(tree),
+            downloadFolderLabel = if (tree == null) "App storage (Music/Dawngasm)" else "Custom folder",
             hotaudioConnected = prefs.hotaudioClearance() != null,
             audiochanConnected = prefs.audiochanClearance() != null,
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
@@ -526,25 +562,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         if (tag.isBlank()) return
         val next = (_uiState.value.blockedTags + tag).distinct()
         _uiState.update { it.copy(blockedTags = next) }
-        prefs.saveBlockedTags(next)
-        viewModelScope.launch { syncEngine.onBlockedTagsChanged(next) }
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.saveBlockedTags(next)
+            syncEngine.onBlockedTagsChanged(next)
+        }
         loadFeed(reset = true)
     }
 
     override fun removeBlockedTag(tag: String) {
         val next = _uiState.value.blockedTags.filterNot { it == tag }
         _uiState.update { it.copy(blockedTags = next) }
-        prefs.saveBlockedTags(next)
-        viewModelScope.launch { syncEngine.onBlockedTagsChanged(next) }
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.saveBlockedTags(next)
+            syncEngine.onBlockedTagsChanged(next)
+        }
         loadFeed(reset = true)
     }
 
     private fun persistFeed() {
         val state = _uiState.value
-        val changed = state.sort != prefs.sort() || state.window != prefs.window()
-        prefs.saveFeed(state.sort, state.window)
-        if (changed) {
-            viewModelScope.launch { syncEngine.onFeedSettingsChanged() }
+        val sort = state.sort
+        val window = state.window
+        viewModelScope.launch(Dispatchers.IO) {
+            val changed = sort != prefs.sort() || window != prefs.window()
+            if (changed) {
+                prefs.saveFeed(sort, window)
+                syncEngine.onFeedSettingsChanged()
+            }
         }
     }
 
@@ -603,7 +647,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
                     )
                 }
                 persistFeed()
-                prefs.saveFeed(sort, window)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -631,14 +674,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         } else {
             listOf(track) + current
         }
-        prefs.saveSaved(next)
         _uiState.update { it.copy(saved = next) }
-        viewModelScope.launch { syncEngine.onSavedChanged(next) }
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.saveSaved(next)
+            syncEngine.onSavedChanged(next)
+        }
     }
 
     override fun clearDownloads() {
-        prefs.saveDownloads(emptyList())
         _uiState.update { it.copy(downloads = emptyList()) }
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.saveDownloads(emptyList())
+        }
     }
 
     private fun recordHistory(track: Track) {
@@ -746,12 +793,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
     }
 
     override fun setDownloadTree(uri: String?) {
-        prefs.saveDownloadTreeUri(uri)
         _uiState.update {
             it.copy(
                 downloadTreeUri = uri,
-                downloadFolderLabel = downloader.folderLabel(uri),
+                downloadFolderLabel = if (uri == null) "App storage (Music/Dawngasm)" else "Custom folder",
             )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.saveDownloadTreeUri(uri)
+            val label = downloader.folderLabel(uri)
+            _uiState.update { current ->
+                if (current.downloadTreeUri == uri) {
+                    current.copy(downloadFolderLabel = label)
+                } else {
+                    current
+                }
+            }
         }
     }
 
@@ -760,10 +817,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         HotaudioLog.i("refreshHotaudioClearance")
         val clearance = prefs.hotaudioClearance()
         if (clearance != null) {
-            HotaudioRuntime.applyClearance(prefs)
+            HotaudioRuntime.applyClearance(prefs, force = true)
         } else {
             try {
                 net.hotaudio.extractor.clearClearance()
+                HotaudioRuntime.invalidateClearanceCache()
                 HotaudioLog.i("refreshHotaudioClearance: cleared native clearance")
             } catch (error: Throwable) {
                 HotaudioLog.e("refreshHotaudioClearance: clearClearance failed", error)
@@ -775,6 +833,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
     override fun clearHotaudioClearance() {
         HotaudioLog.i("clearHotaudioClearance")
         prefs.clearHotaudioClearance()
+        HotaudioRuntime.invalidateClearanceCache()
         try {
             net.hotaudio.extractor.clearClearance()
             net.hotaudio.extractor.setIpFamily("any")
@@ -940,7 +999,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
                 if (_uiState.value.mediaSessionServiceEnabled) return
                 when (playbackState) {
                     Player.STATE_BUFFERING -> updatePlayer { copy(isLoading = true) }
-                    Player.STATE_READY -> updatePlayer { copy(isLoading = false) }
+                    Player.STATE_READY -> {
+                        updatePlayer { copy(isLoading = false) }
+                        syncProgressSnapshot()
+                    }
                     Player.STATE_ENDED -> {
                         _progress.value = PlaybackProgress()
                         updatePlayer { copy(isPlaying = false, isLoading = false) }
@@ -1167,30 +1229,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         }
     }
 
+    private fun syncProgressSnapshot() {
+        val state = _uiState.value
+        if (state.player.currentTrack == null) return
+        if (state.mediaSessionServiceEnabled) {
+            val controller = mediaController ?: return
+            val position = controller.currentPosition.coerceAtLeast(0L)
+            val duration = controller.duration.takeIf { it > 0L } ?: _progress.value.durationMs
+            val next = PlaybackProgress(position, duration)
+            if (next != _progress.value) _progress.value = next
+        } else {
+            val player = localPlayer ?: return
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration.takeIf { it > 0L } ?: _progress.value.durationMs
+            val next = PlaybackProgress(position, duration)
+            if (next != _progress.value) _progress.value = next
+        }
+    }
+
     private fun startProgressLoop() {
         viewModelScope.launch {
-            while (isActive) {
-                if (_uiState.value.mediaSessionServiceEnabled) {
-                    val controller = mediaController
-                    if (controller != null && _uiState.value.player.currentTrack != null) {
-                        val position = controller.currentPosition.coerceAtLeast(0L)
-                        val duration = controller.duration.takeIf { it > 0L }
-                            ?: _progress.value.durationMs
-                        val next = PlaybackProgress(position, duration)
-                        if (next != _progress.value) _progress.value = next
-                    }
-                } else {
-                    val player = localPlayer
-                    if (player != null && _uiState.value.player.currentTrack != null) {
-                        val position = player.currentPosition.coerceAtLeast(0L)
-                        val duration = player.duration.takeIf { it > 0L }
-                            ?: _progress.value.durationMs
-                        val next = PlaybackProgress(position, duration)
-                        if (next != _progress.value) _progress.value = next
+            _uiState
+                .map { it.player.currentTrack != null && (it.player.isPlaying || it.player.isLoading) }
+                .distinctUntilChanged()
+                .collectLatest { active ->
+                    if (!active) return@collectLatest
+                    while (isActive) {
+                        syncProgressSnapshot()
+                        delay(500L)
                     }
                 }
-                delay(500L)
-            }
         }
     }
 
@@ -1221,10 +1289,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
             val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Dawngasm Error", errorText))
 
-            val dir = app.getExternalFilesDir(null) ?: app.filesDir
-            File(dir, "last_error.log").writeText("${Date()}\n$errorText\n")
-            File(app.filesDir, "last_error.log").writeText("${Date()}\n$errorText\n")
-            File(dir, "errors.log").appendText("${Date()}\n$errorText\n----------------------------------------\n")
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val dir = app.getExternalFilesDir(null) ?: app.filesDir
+                    val stamp = Date()
+                    File(dir, "last_error.log").writeText("$stamp\n$errorText\n")
+                    File(app.filesDir, "last_error.log").writeText("$stamp\n$errorText\n")
+                    File(dir, "errors.log").appendText("$stamp\n$errorText\n----------------------------------------\n")
+                }.onFailure { e ->
+                    Log.e("AppViewModel", "Failed to save debug error", e)
+                }
+            }
         } catch (e: Throwable) {
             Log.e("AppViewModel", "Failed to copy/save debug error", e)
         }

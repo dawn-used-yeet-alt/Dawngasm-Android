@@ -57,6 +57,7 @@ class SyncEngine(
 ) {
     private val syncMutex = Mutex()
     private val metaMutex = Mutex()
+    private var cachedMeta: LocalSyncMetadata? = null
     private var debounceJob: Job? = null
     private var debounceIsHistoryOnly = false
 
@@ -128,214 +129,220 @@ class SyncEngine(
     private suspend fun applyImportedBackup(
         remote: DawngasmBackup,
         mode: ImportMode,
-    ): AppliedSyncState = metaMutex.withLock {
-        val now = Clock.nowEpochMillis()
-        val currentMeta = ensureInitializedMetaLocked(now)
+    ): AppliedSyncState = withContext(Dispatchers.Default) {
+        metaMutex.withLock {
+            val now = Clock.nowEpochMillis()
+            val currentMeta = ensureInitializedMetaLocked(now)
 
-        val applied = when (mode) {
-            ImportMode.MERGE -> {
-                val localSaved = currentMeta.saved.values.toList()
-                val mergedSavedEntries = BackupMerge.mergeSaved(localSaved, remote.saved)
-                val activeSaved = mergedSavedEntries
-                    .filter { !it.deleted && it.track != null }
-                    .mapNotNull { it.track?.withoutLocalUri() }
+            when (mode) {
+                ImportMode.MERGE -> {
+                    val localSaved = currentMeta.saved.values.toList()
+                    val mergedSavedEntries = BackupMerge.mergeSaved(localSaved, remote.saved)
+                    val activeSaved = mergedSavedEntries
+                        .filter { !it.deleted && it.track != null }
+                        .mapNotNull { it.track?.withoutLocalUri() }
 
-                val localTags = currentMeta.blockedTags.values.toList()
-                val mergedTagEntries = BackupMerge.mergeBlockedTags(localTags, remote.blockedTags)
-                val activeTags = mergedTagEntries.filter { !it.deleted }.map { it.tag }
+                    val localTags = currentMeta.blockedTags.values.toList()
+                    val mergedTagEntries = BackupMerge.mergeBlockedTags(localTags, remote.blockedTags)
+                    val activeTags = mergedTagEntries.filter { !it.deleted }.map { it.tag }
 
-                val localSort = LwwField(prefs.sort(), currentMeta.sortUpdatedAtMs)
-                val mergedSort = BackupMerge.mergeField(localSort, remote.sort)
-                val finalSort = mergedSort?.value?.takeIf { it in SearchSyntax.SORTS } ?: prefs.sort()
+                    val localSort = LwwField(prefs.sort(), currentMeta.sortUpdatedAtMs)
+                    val mergedSort = BackupMerge.mergeField(localSort, remote.sort)
+                    val finalSort = mergedSort?.value?.takeIf { it in SearchSyntax.SORTS } ?: prefs.sort()
 
-                val localWindow = LwwField(prefs.window(), currentMeta.windowUpdatedAtMs)
-                val mergedWindow = BackupMerge.mergeField(localWindow, remote.window)
-                val finalWindow = mergedWindow?.value?.takeIf { SearchSyntax.normalizeWindow(it) != null }
-                    ?: prefs.window()
+                    val localWindow = LwwField(prefs.window(), currentMeta.windowUpdatedAtMs)
+                    val mergedWindow = BackupMerge.mergeField(localWindow, remote.window)
+                    val finalWindow = mergedWindow?.value?.takeIf { SearchSyntax.normalizeWindow(it) != null }
+                        ?: prefs.window()
 
-                val mergedHistory = historyStore.mergeRemote(remote.history)
+                    val mergedHistory = historyStore.mergeRemote(remote.history)
 
-                prefs.saveSaved(activeSaved)
-                prefs.saveBlockedTags(activeTags)
-                prefs.saveFeed(finalSort, finalWindow)
-                val nextMeta = currentMeta.copy(
-                    saved = mergedSavedEntries.associateBy { it.id },
-                    blockedTags = mergedTagEntries.associateBy { it.tag },
-                    sortUpdatedAtMs = mergedSort?.updatedAtMs ?: currentMeta.sortUpdatedAtMs,
-                    windowUpdatedAtMs = mergedWindow?.updatedAtMs ?: currentMeta.windowUpdatedAtMs,
-                    dirty = true,
-                )
-                prefs.saveLocalSyncMetadata(nextMeta)
+                    prefs.saveSaved(activeSaved)
+                    prefs.saveBlockedTags(activeTags)
+                    prefs.saveFeed(finalSort, finalWindow)
+                    val nextMeta = currentMeta.copy(
+                        saved = mergedSavedEntries.associateBy { it.id },
+                        blockedTags = mergedTagEntries.associateBy { it.tag },
+                        sortUpdatedAtMs = mergedSort?.updatedAtMs ?: currentMeta.sortUpdatedAtMs,
+                        windowUpdatedAtMs = mergedWindow?.updatedAtMs ?: currentMeta.windowUpdatedAtMs,
+                        dirty = true,
+                    )
+                    saveMetaLocked(nextMeta)
 
-                AppliedSyncState(
-                    saved = activeSaved,
-                    history = mergedHistory,
-                    blockedTags = activeTags,
-                    sort = finalSort,
-                    window = finalWindow,
-                    config = prefs.syncConfig(),
-                )
+                    AppliedSyncState(
+                        saved = activeSaved,
+                        history = mergedHistory,
+                        blockedTags = activeTags,
+                        sort = finalSort,
+                        window = finalWindow,
+                        config = prefs.syncConfig(),
+                    )
+                }
+
+                ImportMode.REPLACE -> {
+                    val activeSaved = remote.saved
+                        .filter { !it.deleted && it.track != null }
+                        .mapNotNull { it.track?.withoutLocalUri() }
+                    val activeTags = remote.blockedTags
+                        .filter { !it.deleted }
+                        .mapNotNull { SearchSyntax.normalizeTag(it.tag) }
+                        .distinct()
+                    val finalSort = remote.sort?.value?.takeIf { it in SearchSyntax.SORTS }
+                        ?: SearchSyntax.DEFAULT_SORT
+                    val finalWindow = remote.window?.value?.takeIf { SearchSyntax.normalizeWindow(it) != null }
+                        ?: SearchSyntax.DEFAULT_WINDOW
+
+                    val replacedHistory = historyStore.replaceAll(remote.history)
+
+                    // Tombstone any previously local items removed by Replace so continuous sync converges
+                    val nextSavedMeta = LinkedHashMap<String, SyncedTrackEntry>()
+                    for (prev in currentMeta.saved.values) {
+                        nextSavedMeta[prev.id] = SyncedTrackEntry(
+                            id = prev.id,
+                            track = null,
+                            updatedAtMs = now,
+                            deleted = true,
+                        )
+                    }
+                    for (track in activeSaved) {
+                        nextSavedMeta[track.id] = SyncedTrackEntry(
+                            id = track.id,
+                            track = track,
+                            updatedAtMs = now,
+                            deleted = false,
+                        )
+                    }
+
+                    val nextTagMeta = LinkedHashMap<String, SyncedTagEntry>()
+                    for (prev in currentMeta.blockedTags.values) {
+                        nextTagMeta[prev.tag] = SyncedTagEntry(
+                            tag = prev.tag,
+                            updatedAtMs = now,
+                            deleted = true,
+                        )
+                    }
+                    for (tag in activeTags) {
+                        nextTagMeta[tag] = SyncedTagEntry(
+                            tag = tag,
+                            updatedAtMs = now,
+                            deleted = false,
+                        )
+                    }
+
+                    prefs.saveSaved(activeSaved)
+                    prefs.saveBlockedTags(activeTags)
+                    prefs.saveFeed(finalSort, finalWindow)
+                    saveMetaLocked(
+                        LocalSyncMetadata(
+                            saved = nextSavedMeta,
+                            blockedTags = nextTagMeta,
+                            sortUpdatedAtMs = now,
+                            windowUpdatedAtMs = now,
+                            dirty = true,
+                            historyDirty = true,
+                        ),
+                    )
+                    prefs.saveSyncHistoryDirty(true)
+
+                    AppliedSyncState(
+                        saved = activeSaved,
+                        history = replacedHistory,
+                        blockedTags = activeTags,
+                        sort = finalSort,
+                        window = finalWindow,
+                        config = prefs.syncConfig(),
+                    )
+                }
             }
+        }
+    }
 
-            ImportMode.REPLACE -> {
-                val activeSaved = remote.saved
-                    .filter { !it.deleted && it.track != null }
-                    .mapNotNull { it.track?.withoutLocalUri() }
-                val activeTags = remote.blockedTags
-                    .filter { !it.deleted }
-                    .mapNotNull { SearchSyntax.normalizeTag(it.tag) }
-                    .distinct()
-                val finalSort = remote.sort?.value?.takeIf { it in SearchSyntax.SORTS }
-                    ?: SearchSyntax.DEFAULT_SORT
-                val finalWindow = remote.window?.value?.takeIf { SearchSyntax.normalizeWindow(it) != null }
-                    ?: SearchSyntax.DEFAULT_WINDOW
+    // --- Local mutation tracking for continuous sync ----------------------
 
-                val replacedHistory = historyStore.replaceAll(remote.history)
+    suspend fun onSavedChanged(saved: List<Track>) = withContext(Dispatchers.Default) {
+        metaMutex.withLock {
+            val now = Clock.nowEpochMillis()
+            val meta = ensureInitializedMetaLocked(now)
+            val nextSaved = LinkedHashMap(meta.saved)
+            val newIds = saved.mapTo(HashSet()) { it.id }
 
-                // Tombstone any previously local items removed by Replace so continuous sync converges
-                val nextSavedMeta = LinkedHashMap<String, SyncedTrackEntry>()
-                for (prev in currentMeta.saved.values) {
-                    nextSavedMeta[prev.id] = SyncedTrackEntry(
-                        id = prev.id,
+            // Mark removed tracks as deleted tombstones
+            for ((id, existing) in meta.saved) {
+                if (id !in newIds && !existing.deleted) {
+                    nextSaved[id] = SyncedTrackEntry(
+                        id = id,
                         track = null,
                         updatedAtMs = now,
                         deleted = true,
                     )
                 }
-                for (track in activeSaved) {
-                    nextSavedMeta[track.id] = SyncedTrackEntry(
+            }
+            // Record/update present tracks
+            for (track in saved) {
+                val existing = nextSaved[track.id]
+                if (existing == null || existing.deleted) {
+                    nextSaved[track.id] = SyncedTrackEntry(
                         id = track.id,
-                        track = track,
+                        track = track.withoutLocalUri(),
                         updatedAtMs = now,
                         deleted = false,
                     )
                 }
+            }
 
-                val nextTagMeta = LinkedHashMap<String, SyncedTagEntry>()
-                for (prev in currentMeta.blockedTags.values) {
-                    nextTagMeta[prev.tag] = SyncedTagEntry(
-                        tag = prev.tag,
-                        updatedAtMs = now,
-                        deleted = true,
-                    )
+            saveMetaLocked(meta.copy(saved = nextSaved, dirty = true))
+            if (prefs.syncConfig().enabled) {
+                scheduleSync(historyOnly = false)
+            }
+        }
+    }
+
+    suspend fun onBlockedTagsChanged(tags: List<String>) = withContext(Dispatchers.Default) {
+        metaMutex.withLock {
+            val now = Clock.nowEpochMillis()
+            val meta = ensureInitializedMetaLocked(now)
+            val nextTags = LinkedHashMap(meta.blockedTags)
+            val normalized = tags.mapNotNull { SearchSyntax.normalizeTag(it) }.distinct()
+            val newSet = normalized.toHashSet()
+
+            for ((tag, existing) in meta.blockedTags) {
+                if (tag !in newSet && !existing.deleted) {
+                    nextTags[tag] = SyncedTagEntry(tag = tag, updatedAtMs = now, deleted = true)
                 }
-                for (tag in activeTags) {
-                    nextTagMeta[tag] = SyncedTagEntry(
-                        tag = tag,
-                        updatedAtMs = now,
-                        deleted = false,
-                    )
+            }
+            for (tag in normalized) {
+                val existing = nextTags[tag]
+                if (existing == null || existing.deleted) {
+                    nextTags[tag] = SyncedTagEntry(tag = tag, updatedAtMs = now, deleted = false)
                 }
-
-                prefs.saveSaved(activeSaved)
-                prefs.saveBlockedTags(activeTags)
-                prefs.saveFeed(finalSort, finalWindow)
-                prefs.saveLocalSyncMetadata(
-                    LocalSyncMetadata(
-                        saved = nextSavedMeta,
-                        blockedTags = nextTagMeta,
-                        sortUpdatedAtMs = now,
-                        windowUpdatedAtMs = now,
-                        dirty = true,
-                        historyDirty = true,
-                    ),
-                )
-
-                AppliedSyncState(
-                    saved = activeSaved,
-                    history = replacedHistory,
-                    blockedTags = activeTags,
-                    sort = finalSort,
-                    window = finalWindow,
-                    config = prefs.syncConfig(),
-                )
             }
-        }
-        applied
-    }
 
-    // --- Local mutation tracking for continuous sync ----------------------
-
-    suspend fun onSavedChanged(saved: List<Track>) = metaMutex.withLock {
-        val now = Clock.nowEpochMillis()
-        val meta = ensureInitializedMetaLocked(now)
-        val nextSaved = LinkedHashMap(meta.saved)
-        val newIds = saved.mapTo(HashSet()) { it.id }
-
-        // Mark removed tracks as deleted tombstones
-        for ((id, existing) in meta.saved) {
-            if (id !in newIds && !existing.deleted) {
-                nextSaved[id] = SyncedTrackEntry(
-                    id = id,
-                    track = null,
-                    updatedAtMs = now,
-                    deleted = true,
-                )
+            saveMetaLocked(meta.copy(blockedTags = nextTags, dirty = true))
+            if (prefs.syncConfig().enabled) {
+                scheduleSync(historyOnly = false)
             }
-        }
-        // Record/update present tracks
-        for (track in saved) {
-            val existing = nextSaved[track.id]
-            if (existing == null || existing.deleted) {
-                nextSaved[track.id] = SyncedTrackEntry(
-                    id = track.id,
-                    track = track.withoutLocalUri(),
-                    updatedAtMs = now,
-                    deleted = false,
-                )
-            }
-        }
-
-        prefs.saveLocalSyncMetadata(meta.copy(saved = nextSaved, dirty = true))
-        if (prefs.syncConfig().enabled) {
-            scheduleSync(historyOnly = false)
         }
     }
 
-    suspend fun onBlockedTagsChanged(tags: List<String>) = metaMutex.withLock {
-        val now = Clock.nowEpochMillis()
-        val meta = ensureInitializedMetaLocked(now)
-        val nextTags = LinkedHashMap(meta.blockedTags)
-        val normalized = tags.mapNotNull { SearchSyntax.normalizeTag(it) }.distinct()
-        val newSet = normalized.toHashSet()
-
-        for ((tag, existing) in meta.blockedTags) {
-            if (tag !in newSet && !existing.deleted) {
-                nextTags[tag] = SyncedTagEntry(tag = tag, updatedAtMs = now, deleted = true)
+    suspend fun onFeedSettingsChanged() = withContext(Dispatchers.Default) {
+        metaMutex.withLock {
+            val now = Clock.nowEpochMillis()
+            val meta = ensureInitializedMetaLocked(now)
+            saveMetaLocked(
+                meta.copy(
+                    sortUpdatedAtMs = now,
+                    windowUpdatedAtMs = now,
+                    dirty = true,
+                ),
+            )
+            if (prefs.syncConfig().enabled) {
+                scheduleSync(historyOnly = false)
             }
-        }
-        for (tag in normalized) {
-            val existing = nextTags[tag]
-            if (existing == null || existing.deleted) {
-                nextTags[tag] = SyncedTagEntry(tag = tag, updatedAtMs = now, deleted = false)
-            }
-        }
-
-        prefs.saveLocalSyncMetadata(meta.copy(blockedTags = nextTags, dirty = true))
-        if (prefs.syncConfig().enabled) {
-            scheduleSync(historyOnly = false)
         }
     }
 
-    suspend fun onFeedSettingsChanged() = metaMutex.withLock {
-        val now = Clock.nowEpochMillis()
-        val meta = ensureInitializedMetaLocked(now)
-        prefs.saveLocalSyncMetadata(
-            meta.copy(
-                sortUpdatedAtMs = now,
-                windowUpdatedAtMs = now,
-                dirty = true,
-            ),
-        )
-        if (prefs.syncConfig().enabled) {
-            scheduleSync(historyOnly = false)
-        }
-    }
-
-    suspend fun onHistoryRecorded() = metaMutex.withLock {
-        val now = Clock.nowEpochMillis()
-        val meta = ensureInitializedMetaLocked(now)
-        prefs.saveLocalSyncMetadata(meta.copy(historyDirty = true))
+    suspend fun onHistoryRecorded() = withContext(Dispatchers.Default) {
+        prefs.saveSyncHistoryDirty(true)
         if (prefs.syncConfig().enabled) {
             scheduleSync(historyOnly = true)
         }
@@ -396,8 +403,9 @@ class SyncEngine(
             prefs.saveSyncConfig(savedConfig)
             metaMutex.withLock {
                 val latest = ensureInitializedMetaLocked(now)
-                prefs.saveLocalSyncMetadata(latest.copy(dirty = false, historyDirty = false))
+                saveMetaLocked(latest.copy(dirty = false, historyDirty = false))
             }
+            prefs.saveSyncHistoryDirty(false)
             val status = SyncStatus(
                 config = savedConfig,
                 isSyncing = false,
@@ -462,7 +470,7 @@ class SyncEngine(
         prefs.saveSyncConfig(savedConfig)
         metaMutex.withLock {
             val meta = ensureInitializedMetaLocked(Clock.nowEpochMillis())
-            prefs.saveLocalSyncMetadata(meta.copy(dirty = true))
+            saveMetaLocked(meta.copy(dirty = true))
         }
         _status.value = SyncStatus(config = savedConfig)
         return syncNow(passwordOverride = password, allowOverwriteUninitialized = true)
@@ -527,11 +535,11 @@ class SyncEngine(
         }
     }
 
-    suspend fun flushPendingSync() {
+    suspend fun flushPendingSync() = withContext(Dispatchers.Default) {
         val config = prefs.syncConfig()
-        if (!config.enabled || config.backend == SyncBackendType.NONE) return
-        val meta = prefs.localSyncMetadata()
-        if (meta.dirty || meta.historyDirty || debounceJob?.isActive == true) {
+        if (!config.enabled || config.backend == SyncBackendType.NONE) return@withContext
+        val meta = metaMutex.withLock { loadMetaLocked() }
+        if (meta.dirty || meta.historyDirty || prefs.syncHistoryDirty() || debounceJob?.isActive == true) {
             debounceJob?.cancel()
             syncNow()
         }
@@ -540,12 +548,13 @@ class SyncEngine(
     suspend fun syncNow(
         passwordOverride: String? = null,
         allowOverwriteUninitialized: Boolean = false,
-    ): SyncStatus = syncMutex.withLock {
+    ): SyncStatus = withContext(Dispatchers.Default) {
+        syncMutex.withLock {
         val initialConfig = prefs.syncConfig()
         if (!initialConfig.enabled || initialConfig.backend == SyncBackendType.NONE) {
             val status = SyncStatus(config = initialConfig)
             _status.value = status
-            return status
+            return@withLock status
         }
 
         _status.value = _status.value.copy(config = initialConfig, isSyncing = true)
@@ -559,7 +568,7 @@ class SyncEngine(
             prefs.saveSyncConfig(failedConfig)
             val status = SyncStatus(config = failedConfig, isSyncing = false)
             _status.value = status
-            return status
+            return@withLock status
         }
 
         var workingConfig = initialConfig
@@ -602,29 +611,27 @@ class SyncEngine(
                             header.kdfParams.iterations == workingConfig.kdfIterations &&
                             header.kdfParams.parallelism == workingConfig.kdfParallelism
 
-                        val decrypted = withContext(Dispatchers.Default) {
-                            when {
-                                matchesCached -> BackupCrypto.decryptWithKey(payload, cachedKey!!)
-                                passwordOverride != null -> {
-                                    val dec = BackupCrypto.decrypt(payload, passwordOverride)
-                                    // Cache adopted remote key & salt in secure storage
-                                    secureStorage.putString(
-                                        KEY_VAULT_KEY,
-                                        BackupCrypto.encodeUrlSafeBase64(dec.derivedKey),
-                                    )
-                                    workingConfig = workingConfig.copy(
-                                        vaultSaltBase64 = BackupCrypto.encodeUrlSafeBase64(dec.header.salt),
-                                        kdfMemoryKiB = dec.header.kdfParams.memoryKiB,
-                                        kdfIterations = dec.header.kdfParams.iterations,
-                                        kdfParallelism = dec.header.kdfParams.parallelism,
-                                    )
-                                    cachedKey = dec.derivedKey
-                                    dec
-                                }
-                                else -> throw SyncNeedsUnlockException(
-                                    "Remote vault password changed — unlock sync in Settings",
+                        val decrypted = when {
+                            matchesCached -> BackupCrypto.decryptWithKey(payload, cachedKey!!)
+                            passwordOverride != null -> {
+                                val dec = BackupCrypto.decrypt(payload, passwordOverride)
+                                // Cache adopted remote key & salt in secure storage
+                                secureStorage.putString(
+                                    KEY_VAULT_KEY,
+                                    BackupCrypto.encodeUrlSafeBase64(dec.derivedKey),
                                 )
+                                workingConfig = workingConfig.copy(
+                                    vaultSaltBase64 = BackupCrypto.encodeUrlSafeBase64(dec.header.salt),
+                                    kdfMemoryKiB = dec.header.kdfParams.memoryKiB,
+                                    kdfIterations = dec.header.kdfParams.iterations,
+                                    kdfParallelism = dec.header.kdfParams.parallelism,
+                                )
+                                cachedKey = dec.derivedKey
+                                dec
                             }
+                            else -> throw SyncNeedsUnlockException(
+                                "Remote vault password changed — unlock sync in Settings",
+                            )
                         }
 
                         val remoteBackup = DawngasmBackup.fromJson(decrypted.plaintextJson)
@@ -646,10 +653,11 @@ class SyncEngine(
                     }
                 }
 
-                val meta = prefs.localSyncMetadata()
+                val meta = metaMutex.withLock { loadMetaLocked() }
                 val shouldPush = !remote.isReadOnly && (
                     meta.dirty ||
                         meta.historyDirty ||
+                        prefs.syncHistoryDirty() ||
                         remoteMissingOrEmpty ||
                         mergedChangedLocally
                     )
@@ -677,14 +685,12 @@ class SyncEngine(
                         inlineLimit = if (remote.supportsArchiveChunks) INLINE_HISTORY_LIMIT else null,
                         archiveRefs = pushedArchives,
                     )
-                    val encryptedPayload = withContext(Dispatchers.Default) {
-                        BackupCrypto.encryptWithKey(
-                            jsonText = DawngasmBackup.toJson(backupToPush),
-                            derivedKey = activeKey,
-                            salt = activeSalt,
-                            params = activeParams,
-                        )
-                    }
+                    val encryptedPayload = BackupCrypto.encryptWithKey(
+                        jsonText = DawngasmBackup.toJson(backupToPush),
+                        derivedKey = activeKey,
+                        salt = activeSalt,
+                        params = activeParams,
+                    )
 
                     try {
                         val pushResult = remote.push(
@@ -709,14 +715,17 @@ class SyncEngine(
                 )
                 prefs.saveSyncConfig(workingConfig)
                 metaMutex.withLock {
-                    val latestMeta = prefs.localSyncMetadata()
-                    prefs.saveLocalSyncMetadata(
-                        latestMeta.copy(
-                            dirty = false,
-                            historyDirty = false,
-                        ),
-                    )
+                    val latestMeta = loadMetaLocked()
+                    if (latestMeta.dirty || latestMeta.historyDirty) {
+                        saveMetaLocked(
+                            latestMeta.copy(
+                                dirty = false,
+                                historyDirty = false,
+                            ),
+                        )
+                    }
                 }
+                prefs.saveSyncHistoryDirty(false)
 
                 val okStatus = SyncStatus(
                     config = workingConfig,
@@ -747,6 +756,7 @@ class SyncEngine(
             status
         }
     }
+    }
 
     private suspend fun pullMissingArchiveChunks(
         remote: SyncRemote,
@@ -754,7 +764,7 @@ class SyncEngine(
         vaultKey: ByteArray,
     ): List<SyncedHistoryEntry> {
         if (refs.isEmpty()) return emptyList()
-        val knownChunks = prefs.localSyncMetadata().pushedArchiveChunks
+        val knownChunks = metaMutex.withLock { loadMetaLocked().pushedArchiveChunks }
         val result = ArrayList<SyncedHistoryEntry>()
         for (ref in refs) {
             if (ref.chunkId in knownChunks) continue
@@ -784,7 +794,7 @@ class SyncEngine(
         // into deterministic immutable chunks of ARCHIVE_CHUNK_SIZE.
         val tailOldestFirst = allEntries.drop(INLINE_HISTORY_LIMIT).asReversed()
         val chunks = tailOldestFirst.chunked(ARCHIVE_CHUNK_SIZE)
-        val meta = prefs.localSyncMetadata()
+        val meta = metaMutex.withLock { loadMetaLocked() }
         val pushed = meta.pushedArchiveChunks.toMutableSet()
         val archivedIds = meta.archivedHistoryIds.toMutableSet()
         val refs = ArrayList<HistoryArchiveRef>(chunks.size)
@@ -822,8 +832,8 @@ class SyncEngine(
 
         if (pushed.size != meta.pushedArchiveChunks.size) {
             metaMutex.withLock {
-                val latest = prefs.localSyncMetadata()
-                prefs.saveLocalSyncMetadata(
+                val latest = loadMetaLocked()
+                saveMetaLocked(
                     latest.copy(
                         pushedArchiveChunks = latest.pushedArchiveChunks + pushed,
                         archivedHistoryIds = latest.archivedHistoryIds + archivedIds,
@@ -895,7 +905,7 @@ class SyncEngine(
             windowUpdatedAtMs = mergedWindow?.updatedAtMs ?: meta.windowUpdatedAtMs,
             pushedArchiveChunks = meta.pushedArchiveChunks + archiveChunkIds,
         )
-        prefs.saveLocalSyncMetadata(nextMeta)
+        saveMetaLocked(nextMeta)
 
         RemoteMergeResult(
             localChanged = changed,
@@ -939,35 +949,49 @@ class SyncEngine(
         )
     }
 
+    private fun loadMetaLocked(): LocalSyncMetadata {
+        cachedMeta?.let { return it }
+        return prefs.localSyncMetadata().also { cachedMeta = it }
+    }
+
+    private fun saveMetaLocked(meta: LocalSyncMetadata) {
+        cachedMeta = meta
+        prefs.saveLocalSyncMetadata(meta)
+    }
+
     private fun ensureInitializedMetaLocked(now: Long): LocalSyncMetadata {
-        val meta = prefs.localSyncMetadata()
+        val meta = loadMetaLocked()
         var updated = meta
         var changed = false
 
-        val savedTracks = prefs.saved()
-        if (meta.saved.isEmpty() && savedTracks.isNotEmpty()) {
-            val map = LinkedHashMap<String, SyncedTrackEntry>(savedTracks.size)
-            for (t in savedTracks) {
-                map[t.id] = SyncedTrackEntry(
-                    id = t.id,
-                    track = t.withoutLocalUri(),
-                    updatedAtMs = now,
-                    deleted = false,
-                )
+        if (meta.saved.isEmpty()) {
+            val savedTracks = prefs.saved()
+            if (savedTracks.isNotEmpty()) {
+                val map = LinkedHashMap<String, SyncedTrackEntry>(savedTracks.size)
+                for (t in savedTracks) {
+                    map[t.id] = SyncedTrackEntry(
+                        id = t.id,
+                        track = t.withoutLocalUri(),
+                        updatedAtMs = now,
+                        deleted = false,
+                    )
+                }
+                updated = updated.copy(saved = map)
+                changed = true
             }
-            updated = updated.copy(saved = map)
-            changed = true
         }
 
-        val blocked = prefs.blockedTags()
-        if (meta.blockedTags.isEmpty() && blocked.isNotEmpty()) {
-            val map = LinkedHashMap<String, SyncedTagEntry>(blocked.size)
-            for (raw in blocked) {
-                val norm = SearchSyntax.normalizeTag(raw) ?: continue
-                map[norm] = SyncedTagEntry(tag = norm, updatedAtMs = now, deleted = false)
+        if (meta.blockedTags.isEmpty()) {
+            val blocked = prefs.blockedTags()
+            if (blocked.isNotEmpty()) {
+                val map = LinkedHashMap<String, SyncedTagEntry>(blocked.size)
+                for (raw in blocked) {
+                    val norm = SearchSyntax.normalizeTag(raw) ?: continue
+                    map[norm] = SyncedTagEntry(tag = norm, updatedAtMs = now, deleted = false)
+                }
+                updated = updated.copy(blockedTags = map)
+                changed = true
             }
-            updated = updated.copy(blockedTags = map)
-            changed = true
         }
 
         if (meta.sortUpdatedAtMs == 0L && prefs.sort() != SearchSyntax.DEFAULT_SORT) {
@@ -980,7 +1004,7 @@ class SyncEngine(
         }
 
         if (changed) {
-            prefs.saveLocalSyncMetadata(updated)
+            saveMetaLocked(updated)
         }
         return updated
     }

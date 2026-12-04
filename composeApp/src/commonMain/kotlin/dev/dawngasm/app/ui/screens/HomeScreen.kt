@@ -1,5 +1,10 @@
 package dev.dawngasm.app.ui.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +52,7 @@ import dev.dawngasm.app.ui.components.TrackSkeleton
 import dev.dawngasm.app.ui.components.topCenterlineFadeMask
 import dev.dawngasm.app.ui.theme.Dimens
 import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
+import dev.dawngasm.app.util.Clock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,12 +88,9 @@ fun HomeScreen(
 ) {
     val style = LocalDawngasmVisualStyle.current
     val listState = rememberLazyListState()
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
-        }
-    }
     val useFloatingTopBar = style.isPrototype && showSearchRow
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val nowSeconds = remember(tracks) { Clock.nowEpochMillis() / 1000L }
 
     LaunchedEffect(pendingScrollRestore, tracks.size) {
         val restore = pendingScrollRestore
@@ -100,13 +104,32 @@ fun HomeScreen(
     // nested-scroll indicator can get stuck at the top of the feed, so the
     // list is rendered without the pull-to-refresh container there.
     val feedContent: @Composable () -> Unit = {
+        val showSkeletons = isLoading && tracks.isEmpty()
+        val skeletonAlpha = if (showSkeletons) {
+            val shimmer = rememberInfiniteTransition(label = "skeletonShimmer")
+            shimmer.animateFloat(
+                initialValue = 0.16f,
+                targetValue = 0.42f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(900),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "skeletonAlpha",
+            )
+        } else {
+            null
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .then(
                     if (useFloatingTopBar) {
-                        Modifier.topCenterlineFadeMask(fadeStart = 38.dp, fadeEnd = 58.dp)
+                        Modifier.topCenterlineFadeMask(
+                            fadeStart = 38.dp,
+                            fadeEnd = 58.dp,
+                            backgroundColor = backgroundColor,
+                        )
                     } else {
                         Modifier
                     },
@@ -120,7 +143,7 @@ fun HomeScreen(
             ),
         ) {
             if (error != null && tracks.isNotEmpty()) {
-                item(key = "error_banner") {
+                item(key = "error_banner", contentType = "error_banner") {
                     ErrorBanner(
                         message = error,
                         onRetry = onRefresh,
@@ -129,23 +152,25 @@ fun HomeScreen(
                 }
             }
 
-            if (isLoading && tracks.isEmpty()) {
-                items(8) { index ->
+            if (showSkeletons) {
+                val alphaProvider: () -> Float = { skeletonAlpha?.value ?: 0.28f }
+                items(8, contentType = { "skeleton" }) { index ->
                     val position = groupPosition(index, 8)
                     TrackSkeleton(
                         cardPosition = position,
+                        shimmerAlpha = alphaProvider,
                     )
                     Spacer(modifier = Modifier.height(groupGap(position)))
                 }
             } else if (tracks.isEmpty() && error != null) {
-                item(key = "error_empty") {
+                item(key = "error_empty", contentType = "empty") {
                     EmptyState(
                         icon = Icons.Outlined.CloudOff,
                         title = "Could not load the feed",
                         subtitle = error,
                     )
                 }
-                item(key = "retry") {
+                item(key = "retry", contentType = "retry") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -158,7 +183,7 @@ fun HomeScreen(
                     }
                 }
             } else if (tracks.isEmpty()) {
-                item(key = "empty") {
+                item(key = "empty", contentType = "empty") {
                     EmptyState(
                         icon = Icons.Outlined.SearchOff,
                         title = if (isSimilarMode) "No similar posts" else "Nothing here yet",
@@ -173,6 +198,7 @@ fun HomeScreen(
                 itemsIndexed(
                     items = tracks,
                     key = { _, track -> track.id },
+                    contentType = { _, _ -> "track" },
                 ) { index, track ->
                     val position = groupPosition(index, tracks.size)
                     TrackCard(
@@ -194,12 +220,13 @@ fun HomeScreen(
                         showSaveAction = true,
                         showSimilarAction = showSimilarAction,
                         isPlaying = currentTrackId != null && track.id == currentTrackId,
+                        nowSeconds = nowSeconds,
                     )
                     Spacer(modifier = Modifier.height(groupGap(position)))
                 }
 
                 if (hasMore) {
-                    item(key = "load_more") {
+                    item(key = "load_more", contentType = "load_more") {
                         LaunchedEffect(tracks.size, hasMore) {
                             onLoadMore()
                         }
@@ -239,11 +266,11 @@ fun HomeScreen(
                 feedContent()
             }
 
-            SearchRow(
+            FloatingHomeSearchRow(
+                listState = listState,
                 query = query,
-                onClick = onOpenSearch,
-                onClear = onClearSearch,
-                isScrolled = isScrolled,
+                onOpenSearch = onOpenSearch,
+                onClearSearch = onClearSearch,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(
@@ -285,6 +312,28 @@ fun HomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun FloatingHomeSearchRow(
+    listState: LazyListState,
+    query: String,
+    onOpenSearch: () -> Unit,
+    onClearSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isScrolled by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
+        }
+    }
+    SearchRow(
+        query = query,
+        onClick = onOpenSearch,
+        onClear = onClearSearch,
+        isScrolled = isScrolled,
+        modifier = modifier,
+    )
 }
 
 @Composable

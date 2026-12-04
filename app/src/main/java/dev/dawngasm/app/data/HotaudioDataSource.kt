@@ -11,6 +11,9 @@ import androidx.media3.datasource.TransferListener
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Reads the growing hotaudio file while [HotaudioStreamer] appends fragments.
@@ -23,14 +26,29 @@ import java.io.RandomAccessFile
 class HotaudioDataSource(private val context: Context) : DataSource {
     private var state: HotaudioStreamState? = null
     private var file: RandomAccessFile? = null
+    private var cachedFile: File? = null
+    private var cachedPath: String? = null
     private var dataSpec: DataSpec? = null
     private var uri: Uri? = null
     private var position = 0L
+    private var filePosition = 0L
     private var openedGeneration = -1
     private val listeners = mutableListOf<TransferListener>()
+    private val wakeLock = ReentrantLock()
+    private val wakeCondition = wakeLock.newCondition()
 
     override fun addTransferListener(transferListener: TransferListener) {
         listeners += transferListener
+    }
+
+    private fun currentStreamFile(stream: HotaudioStreamState): File {
+        val path = stream.filePath
+        val existing = cachedFile
+        if (existing != null && cachedPath == path) return existing
+        return File(path).also {
+            cachedFile = it
+            cachedPath = path
+        }
     }
 
     override fun open(dataSpec: DataSpec): Long {
@@ -40,6 +58,7 @@ class HotaudioDataSource(private val context: Context) : DataSource {
         // DataSource#open may be called again without close after a seek/retry.
         file?.let { runCatching { it.close() } }
         file = null
+        filePosition = 0L
 
         val trackId = HotaudioStreamer.trackIdFrom(dataSpec.uri)
             ?: throw IOException("not a hotaudio stream URI: ${dataSpec.uri}")
@@ -48,10 +67,15 @@ class HotaudioDataSource(private val context: Context) : DataSource {
 
         state = stream
         position = dataSpec.position
+        stream.wakeCallback = {
+            wakeLock.withLock {
+                wakeCondition.signalAll()
+            }
+        }
 
         // A retry can truncate the file while the next attempt starts.
         var waitedMs = 0L
-        while (!File(stream.filePath).exists()) {
+        while (!currentStreamFile(stream).exists()) {
             stream.error?.let { failure ->
                 if (position > 0L) {
                     // Part of the track already played; end it cleanly instead of
@@ -71,11 +95,10 @@ class HotaudioDataSource(private val context: Context) : DataSource {
             if (waitedMs >= 120_000L) {
                 throw IOException("timed out waiting for hotaudio file $trackId")
             }
-            sleepOrThrow(waitedMs)
-            waitedMs += 50L
+            waitedMs += waitOrThrow(waitedMs, 200L)
         }
 
-        file = RandomAccessFile(File(stream.filePath), "r")
+        file = RandomAccessFile(currentStreamFile(stream), "r")
         openedGeneration = stream.generation
 
         HotaudioLog.i(
@@ -103,9 +126,11 @@ class HotaudioDataSource(private val context: Context) : DataSource {
             if (file == null || openedGeneration != stream.generation) {
                 file?.let { runCatching { it.close() } }
                 file = null
-                if (File(stream.filePath).exists()) {
+                filePosition = 0L
+                val streamFile = currentStreamFile(stream)
+                if (streamFile.exists()) {
                     try {
-                        file = RandomAccessFile(File(stream.filePath), "r")
+                        file = RandomAccessFile(streamFile, "r")
                         openedGeneration = stream.generation
                         HotaudioLog.i(
                             "datasource reopened track=${stream.spec.trackId} " +
@@ -123,10 +148,14 @@ class HotaudioDataSource(private val context: Context) : DataSource {
             val handle = file
             val available = stream.bytesWritten
             if (handle != null && position < available) {
-                handle.seek(position)
+                if (filePosition != position) {
+                    handle.seek(position)
+                    filePosition = position
+                }
                 val read = handle.read(buffer, offset, length)
                 if (read > 0) {
                     position += read
+                    filePosition += read
                     if (spec != null) {
                         listeners.forEach { it.onBytesTransferred(this, spec, false, read) }
                     }
@@ -169,28 +198,38 @@ class HotaudioDataSource(private val context: Context) : DataSource {
                         "${stream.progressLoaded}/${stream.progressTotal}",
                 )
             }
-            sleepOrThrow(waitedMs)
-            waitedMs += 50L
+            waitedMs += waitOrThrow(waitedMs, 250L)
         }
     }
 
-    private fun sleepOrThrow(waitedMs: Long) {
+    private fun waitOrThrow(waitedMs: Long, maxWaitMs: Long): Long {
+        val before = System.currentTimeMillis()
         try {
-            Thread.sleep(50L)
+            wakeLock.withLock {
+                wakeCondition.await(maxWaitMs, TimeUnit.MILLISECONDS)
+            }
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw IOException("hotaudio read interrupted after ${waitedMs}ms", interrupted)
         }
+        return (System.currentTimeMillis() - before).coerceAtLeast(1L)
     }
 
     override fun close() {
         val spec = dataSpec
         val stream = state
+        stream?.wakeCallback = null
         try {
             file?.close()
         } finally {
             file = null
+            cachedFile = null
+            cachedPath = null
+            filePosition = 0L
             state = null
+            wakeLock.withLock {
+                wakeCondition.signalAll()
+            }
             if (spec != null) {
                 listeners.forEach { it.onTransferEnd(this, spec, false) }
             }
