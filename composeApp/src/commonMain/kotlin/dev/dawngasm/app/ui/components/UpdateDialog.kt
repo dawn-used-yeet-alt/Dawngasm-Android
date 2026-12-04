@@ -234,8 +234,9 @@ fun UpdateDialogOverlay(
                         UpdateDownloadState.Idle -> Unit
                         is UpdateDownloadState.Downloading -> {
                             Spacer(modifier = Modifier.height(12.dp))
-                            val targetProgress = if (downloadState.totalBytes != null && downloadState.totalBytes > 0L) {
-                                (downloadState.bytesRead.toFloat() / downloadState.totalBytes.toFloat()).coerceIn(0f, 1f)
+                            val totalBytes = downloadState.totalBytes
+                            val targetProgress = if (totalBytes != null && totalBytes > 0L) {
+                                (downloadState.bytesRead.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                             } else {
                                 null
                             }
@@ -254,7 +255,7 @@ fun UpdateDialogOverlay(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             val readText = AppUpdater.formatByteSize(downloadState.bytesRead).ifBlank { "0 KB" }
-                            val totalText = downloadState.totalBytes?.let { AppUpdater.formatByteSize(it) }
+                            val totalText = totalBytes?.let { AppUpdater.formatByteSize(it) }
                             val progressLabel = if (!totalText.isNullOrBlank()) {
                                 "Downloading update... $readText / $totalText"
                             } else {
