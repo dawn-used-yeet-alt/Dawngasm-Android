@@ -96,7 +96,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
                     messages = presenter.messages,
                     actions = presenter,
                     settingsPlatform = settingsPlatform,
-                    appVersion = "2.1.1",
+                    appVersion = "2.2.0",
                 )
             }
         }
