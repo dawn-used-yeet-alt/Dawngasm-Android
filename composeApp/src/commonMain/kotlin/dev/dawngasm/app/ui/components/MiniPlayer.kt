@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +73,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -183,8 +185,9 @@ private fun MiniPlayerBody(
     )
     val cardShape = remember(cornerRadius) {
         RoundedCornerShape(
-            CornerSize { _, shapeDensity ->
-                with(shapeDensity) { cornerRadius.value.toPx() }
+            object : CornerSize {
+                override fun toPx(shapeSize: Size, density: Density): Float =
+                    with(density) { cornerRadius.value.toPx() }
             },
         )
     }

@@ -25,9 +25,13 @@ internal actual fun platformDeflateCompress(input: ByteArray): ByteArray? {
 }
 
 internal actual fun platformDeflateDecompress(input: ByteArray, maxOutputBytes: Int): ByteArray? {
+    if (input.isEmpty()) throw IllegalArgumentException("Empty DEFLATE stream")
     val inflater = Inflater(true)
     return try {
-        inflater.setInput(input)
+        // JDK Inflater(nowrap = true) requires one dummy trailing byte per its javadoc.
+        val padded = ByteArray(input.size + 1)
+        input.copyInto(padded)
+        inflater.setInput(padded)
         val out = ByteArrayOutputStream(minOf(maxOutputBytes, maxOf(64, input.size * 2)))
         val buf = ByteArray(8192)
         var total = 0
@@ -40,6 +44,8 @@ internal actual fun platformDeflateDecompress(input: ByteArray, maxOutputBytes: 
                     throw IllegalArgumentException("Decompressed payload exceeds size limit")
                 }
                 out.write(buf, 0, count)
+            } else if (inflater.finished()) {
+                break
             } else if (inflater.needsInput() || inflater.needsDictionary()) {
                 throw IllegalArgumentException("Truncated or invalid DEFLATE stream")
             }

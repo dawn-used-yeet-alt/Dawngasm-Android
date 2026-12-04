@@ -465,7 +465,9 @@ fun TrackSkeleton(
     cardPosition: CardGroupPosition = CardGroupPosition.Standalone,
     shimmerAlpha: (() -> Float)? = null,
 ) {
-    val alphaProvider = shimmerAlpha ?: run {
+    val alphaProvider: () -> Float = if (shimmerAlpha != null) {
+        shimmerAlpha
+    } else {
         val transition = rememberInfiniteTransition(label = "skeletonShimmer")
         val alpha = transition.animateFloat(
             initialValue = 0.16f,
@@ -476,7 +478,8 @@ fun TrackSkeleton(
             ),
             label = "skeletonAlpha",
         )
-        { alpha.value }
+        val fallback: () -> Float = { alpha.value }
+        fallback
     }
     val barColor = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(

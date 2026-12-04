@@ -8,7 +8,7 @@ import okhttp3.CookieJar
 
 actual fun createCookieFreeHttpClient(): HttpClient {
     val cleanOkHttp = Network.client.newBuilder()
-        .cookieJar(CookieJar.NO_SAVE)
+        .cookieJar(CookieJar.NO_COOKIES)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)

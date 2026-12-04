@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -65,8 +66,9 @@ fun MorphingProgressIconButton(
     )
     val clipShape = remember(shapeProgress) {
         RoundedCornerShape(
-            CornerSize { _, density ->
-                with(density) { (23.dp - 12.dp * shapeProgress.value.coerceIn(0f, 1f)).toPx() }
+            object : CornerSize {
+                override fun toPx(shapeSize: Size, density: Density): Float =
+                    with(density) { (23.dp - 12.dp * shapeProgress.value.coerceIn(0f, 1f)).toPx() }
             },
         )
     }
