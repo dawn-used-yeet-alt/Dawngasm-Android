@@ -76,6 +76,7 @@ import dev.dawngasm.app.model.SearchRequest
 import dev.dawngasm.app.model.SearchSyntax
 import dev.dawngasm.app.model.TagSuggestion
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 import dev.dawngasm.app.util.compactScore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -110,6 +111,7 @@ fun SearchSheet(
     onApply: (SearchRequest) -> Unit,
     desktopOverlay: Boolean = false,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val keyboard = LocalSoftwareKeyboardController.current
     var text by rememberSaveable { mutableStateOf(initialQuery) }
@@ -337,6 +339,11 @@ fun SearchSheet(
                         .testTag("search_field"),
                     singleLine = true,
                     shape = CircleShape,
+                    colors = if (style.isPrototype) {
+                        prototypeOutlinedTextFieldColors(style)
+                    } else {
+                        OutlinedTextFieldDefaults.colors()
+                    },
                     placeholder = { Text("Text to Search") },
                     leadingIcon = {
                         Icon(Icons.Rounded.Search, contentDescription = null)
@@ -547,6 +554,7 @@ fun SearchSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            scrimColor = if (style.isPrototype) style.scrimColor else BottomSheetDefaults.ScrimColor,
             dragHandle = null,
         ) {
             content()
@@ -564,6 +572,7 @@ private fun DesktopSearchPanel(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     // Visibility (enter/exit scale, fade and slide) is driven by the caller so
     // the panel can animate out instead of disappearing instantly.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -578,7 +587,7 @@ private fun DesktopSearchPanel(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.32f))
+                .background(style.desktopScrimColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -603,6 +612,7 @@ private fun DesktopSearchPanel(
                 ),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
             shadowElevation = 24.dp,
         ) {
             content()
@@ -656,6 +666,7 @@ private fun ExpressiveSuggestionPill(
         label = "pillPressScale",
     )
 
+    val style = LocalDawngasmVisualStyle.current
     val haptic = LocalHapticFeedback.current
 
     Surface(
@@ -683,7 +694,11 @@ private fun ExpressiveSuggestionPill(
         shadowElevation = 0.dp,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            color = if (style.isPrototype) {
+                style.borderSubtle
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            },
         ),
     ) {
         Row(
@@ -725,6 +740,7 @@ private fun TagPickerField(
     onFocus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     Column(modifier = modifier) {
         OutlinedTextField(
             value = draft,
@@ -737,6 +753,11 @@ private fun TagPickerField(
                 .testTag("tag_field_$label"),
             singleLine = true,
             shape = MaterialTheme.shapes.large,
+            colors = if (style.isPrototype) {
+                prototypeOutlinedTextFieldColors(style)
+            } else {
+                OutlinedTextFieldDefaults.colors()
+            },
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
                 when {
@@ -853,6 +874,7 @@ private fun DropdownField(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     var expanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
@@ -866,6 +888,11 @@ private fun DropdownField(
             readOnly = true,
             singleLine = true,
             shape = MaterialTheme.shapes.large,
+            colors = if (style.isPrototype) {
+                prototypeOutlinedTextFieldColors(style)
+            } else {
+                OutlinedTextFieldDefaults.colors()
+            },
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = {
                 Icon(
@@ -911,6 +938,7 @@ private fun HostDropdownField(
     onHostsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     var expanded by remember { mutableStateOf(false) }
 
     val allHosts = HOST_OPTIONS
@@ -935,6 +963,11 @@ private fun HostDropdownField(
             readOnly = true,
             singleLine = true,
             shape = MaterialTheme.shapes.large,
+            colors = if (style.isPrototype) {
+                prototypeOutlinedTextFieldColors(style)
+            } else {
+                OutlinedTextFieldDefaults.colors()
+            },
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = {
                 Icon(

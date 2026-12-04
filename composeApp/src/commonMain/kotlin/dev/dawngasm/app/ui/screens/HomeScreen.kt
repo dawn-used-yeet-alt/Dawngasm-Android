@@ -28,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,7 +43,9 @@ import dev.dawngasm.app.ui.components.EmptyState
 import dev.dawngasm.app.ui.components.SearchRow
 import dev.dawngasm.app.ui.components.TrackCard
 import dev.dawngasm.app.ui.components.TrackSkeleton
+import dev.dawngasm.app.ui.components.topCenterlineFadeMask
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,10 +75,18 @@ fun HomeScreen(
     showSearchRow: Boolean = true,
     showSimilarAction: Boolean = false,
     pullToRefreshEnabled: Boolean = true,
+    currentTrackId: String? = null,
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
     contentTopPadding: Dp = 8.dp,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val listState = rememberLazyListState()
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
+        }
+    }
+    val useFloatingTopBar = style.isPrototype && showSearchRow
 
     LaunchedEffect(pendingScrollRestore, tracks.size) {
         val restore = pendingScrollRestore
@@ -83,150 +96,193 @@ fun HomeScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("home_screen"),
-    ) {
-        if (showSearchRow) {
+    // A pull gesture only makes sense on touch screens. On desktop the
+    // nested-scroll indicator can get stuck at the top of the feed, so the
+    // list is rendered without the pull-to-refresh container there.
+    val feedContent: @Composable () -> Unit = {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (useFloatingTopBar) {
+                        Modifier.topCenterlineFadeMask(fadeStart = 38.dp, fadeEnd = 58.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .testTag("home_track_list"),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = if (useFloatingTopBar) 72.dp else contentTopPadding,
+                bottom = 24.dp + bottomInset,
+            ),
+        ) {
+            if (error != null && tracks.isNotEmpty()) {
+                item(key = "error_banner") {
+                    ErrorBanner(
+                        message = error,
+                        onRetry = onRefresh,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
+
+            if (isLoading && tracks.isEmpty()) {
+                items(8) { index ->
+                    val position = groupPosition(index, 8)
+                    TrackSkeleton(
+                        cardPosition = position,
+                    )
+                    Spacer(modifier = Modifier.height(groupGap(position)))
+                }
+            } else if (tracks.isEmpty() && error != null) {
+                item(key = "error_empty") {
+                    EmptyState(
+                        icon = Icons.Outlined.CloudOff,
+                        title = "Could not load the feed",
+                        subtitle = error,
+                    )
+                }
+                item(key = "retry") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Button(onClick = onRefresh) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            } else if (tracks.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = Icons.Outlined.SearchOff,
+                        title = if (isSimilarMode) "No similar posts" else "Nothing here yet",
+                        subtitle = if (isSimilarMode) {
+                            "No semantically similar posts were found for this track."
+                        } else {
+                            "Pull to refresh, widen the time window, or try another search."
+                        },
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = tracks,
+                    key = { _, track -> track.id },
+                ) { index, track ->
+                    val position = groupPosition(index, tracks.size)
+                    TrackCard(
+                        track = track,
+                        isSaved = track.id in savedIds,
+                        isDownloaded = track.id in downloadedIds,
+                        isDownloading = track.id in downloadingIds,
+                        onTrackClick = onTrackClick,
+                        onToggleSave = { onToggleSave(track) },
+                        onToggleDownload = { onToggleDownload(track) },
+                        onSimilarClick = {
+                            onSimilarClick(
+                                track,
+                                listState.firstVisibleItemIndex,
+                                listState.firstVisibleItemScrollOffset,
+                            )
+                        },
+                        cardPosition = position,
+                        showSaveAction = true,
+                        showSimilarAction = showSimilarAction,
+                        isPlaying = currentTrackId != null && track.id == currentTrackId,
+                    )
+                    Spacer(modifier = Modifier.height(groupGap(position)))
+                }
+
+                if (hasMore) {
+                    item(key = "load_more") {
+                        LaunchedEffect(tracks.size, hasMore) {
+                            onLoadMore()
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.5.dp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (useFloatingTopBar) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("home_screen"),
+        ) {
+            if (pullToRefreshEnabled) {
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    feedContent()
+                }
+            } else {
+                feedContent()
+            }
+
             SearchRow(
                 query = query,
                 onClick = onOpenSearch,
                 onClear = onClearSearch,
-                modifier = Modifier.padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                    top = Dimens.SearchRowTopPadding,
-                ),
+                isScrolled = isScrolled,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = Dimens.SearchRowTopPadding,
+                    ),
             )
         }
-
-        // A pull gesture only makes sense on touch screens. On desktop the
-        // nested-scroll indicator can get stuck at the top of the feed, so the
-        // list is rendered without the pull-to-refresh container there.
-        val feedContent: @Composable () -> Unit = {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("home_track_list"),
-                contentPadding = PaddingValues(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                    top = contentTopPadding,
-                    bottom = 24.dp + bottomInset,
-                ),
-            ) {
-                if (error != null && tracks.isNotEmpty()) {
-                    item(key = "error_banner") {
-                        ErrorBanner(
-                            message = error,
-                            onRetry = onRefresh,
-                            modifier = Modifier.padding(bottom = 10.dp),
-                        )
-                    }
-                }
-
-                if (isLoading && tracks.isEmpty()) {
-                    items(8) { index ->
-                        val position = groupPosition(index, 8)
-                        TrackSkeleton(
-                            cardPosition = position,
-                        )
-                        Spacer(modifier = Modifier.height(groupGap(position)))
-                    }
-                } else if (tracks.isEmpty() && error != null) {
-                    item(key = "error_empty") {
-                        EmptyState(
-                            icon = Icons.Outlined.CloudOff,
-                            title = "Could not load the feed",
-                            subtitle = error,
-                        )
-                    }
-                    item(key = "retry") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Button(onClick = onRefresh) {
-                                Text("Retry")
-                            }
-                        }
-                    }
-                } else if (tracks.isEmpty()) {
-                    item(key = "empty") {
-                        EmptyState(
-                            icon = Icons.Outlined.SearchOff,
-                            title = if (isSimilarMode) "No similar posts" else "Nothing here yet",
-                            subtitle = if (isSimilarMode) {
-                                "No semantically similar posts were found for this track."
-                            } else {
-                                "Pull to refresh, widen the time window, or try another search."
-                            },
-                        )
-                    }
-                } else {
-                    itemsIndexed(
-                        items = tracks,
-                        key = { _, track -> track.id },
-                    ) { index, track ->
-                        val position = groupPosition(index, tracks.size)
-                        TrackCard(
-                            track = track,
-                            isSaved = track.id in savedIds,
-                            isDownloaded = track.id in downloadedIds,
-                            isDownloading = track.id in downloadingIds,
-                            onTrackClick = onTrackClick,
-                            onToggleSave = { onToggleSave(track) },
-                            onToggleDownload = { onToggleDownload(track) },
-                            onSimilarClick = {
-                                onSimilarClick(
-                                    track,
-                                    listState.firstVisibleItemIndex,
-                                    listState.firstVisibleItemScrollOffset,
-                                )
-                            },
-                            cardPosition = position,
-                            showSaveAction = true,
-                            showSimilarAction = showSimilarAction,
-                        )
-                        Spacer(modifier = Modifier.height(groupGap(position)))
-                    }
-
-                    if (hasMore) {
-                        item(key = "load_more") {
-                            LaunchedEffect(tracks.size, hasMore) {
-                                onLoadMore()
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.5.dp,
-                                )
-                            }
-                        }
-                    }
-                }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("home_screen"),
+        ) {
+            if (showSearchRow) {
+                SearchRow(
+                    query = query,
+                    onClick = onOpenSearch,
+                    onClear = onClearSearch,
+                    modifier = Modifier.padding(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = Dimens.SearchRowTopPadding,
+                    ),
+                )
             }
-        }
-        if (pullToRefreshEnabled) {
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
+
+            if (pullToRefreshEnabled) {
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    feedContent()
+                }
+            } else {
                 feedContent()
             }
-        } else {
-            feedContent()
         }
     }
 }

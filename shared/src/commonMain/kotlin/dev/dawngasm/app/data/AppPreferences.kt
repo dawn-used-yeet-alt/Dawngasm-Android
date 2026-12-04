@@ -1,6 +1,7 @@
 package dev.dawngasm.app.data
 
 import com.russhwolf.settings.Settings
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.SearchSyntax
 import dev.dawngasm.app.model.Track
 import dev.dawngasm.app.model.TrackJson
@@ -145,6 +146,12 @@ class AppPreferences(private val settings: Settings) {
         settings.putBoolean(KEY_MEDIA_SESSION_SERVICE, enabled)
     }
 
+    fun theme(): AppTheme = AppTheme.fromId(settings.getStringOrNull(KEY_THEME))
+
+    fun saveTheme(theme: AppTheme) {
+        settings.putString(KEY_THEME, theme.id)
+    }
+
     /** Last desktop window position, if it was ever saved. */
     fun windowX(): Int? = settings.getIntOrNull(KEY_WINDOW_X)
 
@@ -185,6 +192,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_HISTORY = "history_tracks"
         const val KEY_DOWNLOADS = "downloaded_tracks"
         const val KEY_MEDIA_SESSION_SERVICE = "media_session_service"
+        const val KEY_THEME = "app_theme"
         const val KEY_WINDOW_X = "window_x"
         const val KEY_WINDOW_Y = "window_y"
         const val KEY_WINDOW_WIDTH = "window_width"

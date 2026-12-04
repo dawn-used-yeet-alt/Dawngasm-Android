@@ -65,7 +65,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
         }
     }
 
-    DawngasmTheme {
+    DawngasmTheme(theme = state.theme) {
         when {
             showAudiochanClearance -> {
                 AudiochanClearanceScreen(

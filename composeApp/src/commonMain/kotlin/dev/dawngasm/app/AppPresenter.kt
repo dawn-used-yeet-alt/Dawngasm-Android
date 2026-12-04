@@ -16,6 +16,7 @@ import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncEngine
 import dev.dawngasm.app.data.SyncStatus
 import dev.dawngasm.app.data.TrackDownloader
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.AuthorSuggestion
 import dev.dawngasm.app.model.SearchRequest
@@ -196,6 +197,7 @@ class AppPresenter(
             hotaudioConnected = hasHotaudioClearance,
             audiochanConnected = hasAudiochanClearance,
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
+            theme = prefs.theme(),
             syncStatus = SyncStatus(config = prefs.syncConfig()),
         )
     }
@@ -707,6 +709,12 @@ class AppPresenter(
     override fun toggleMediaSessionService(enabled: Boolean) {
         prefs.saveMediaSessionServiceEnabled(enabled)
         _uiState.update { it.copy(mediaSessionServiceEnabled = enabled) }
+    }
+
+    override fun setTheme(theme: AppTheme) {
+        if (_uiState.value.theme == theme) return
+        prefs.saveTheme(theme)
+        _uiState.update { it.copy(theme = theme) }
     }
 
     // --- playback -----------------------------------------------------------

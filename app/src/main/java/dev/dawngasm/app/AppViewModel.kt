@@ -46,6 +46,7 @@ import dev.dawngasm.app.data.PlaybackQueue
 import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncEngine
 import dev.dawngasm.app.data.SyncStatus
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AuthorSuggestion
 import dev.dawngasm.app.model.SearchRequest
 import dev.dawngasm.app.model.SearchSyntax
@@ -321,6 +322,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
             hotaudioConnected = prefs.hotaudioClearance() != null,
             audiochanConnected = prefs.audiochanClearance() != null,
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
+            theme = prefs.theme(),
             syncStatus = SyncStatus(config = prefs.syncConfig()),
         )
     }
@@ -786,6 +788,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         HotaudioLog.i("clearAudiochanClearance")
         prefs.clearAudiochanClearance()
         _uiState.update { it.copy(audiochanConnected = false) }
+    }
+
+    override fun setTheme(theme: AppTheme) {
+        if (_uiState.value.theme == theme) return
+        prefs.saveTheme(theme)
+        _uiState.update { it.copy(theme = theme) }
     }
 
     // --- playback -----------------------------------------------------------

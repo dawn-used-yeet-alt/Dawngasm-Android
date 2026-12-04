@@ -1,10 +1,13 @@
 package dev.dawngasm.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,14 +26,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 
 @Composable
 fun SearchRow(
@@ -40,7 +46,28 @@ fun SearchRow(
     modifier: Modifier = Modifier,
     shortcutHint: String? = null,
     height: Dp = Dimens.SearchRowHeight,
+    isScrolled: Boolean = false,
 ) {
+    val style = LocalDawngasmVisualStyle.current
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            !style.isPrototype -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isScrolled -> style.searchBarScrolledBackground
+            else -> style.searchBarBackground
+        },
+        animationSpec = tween(180),
+        label = "searchRowBg",
+    )
+    val shadowElevation by animateDpAsState(
+        targetValue = when {
+            !style.isPrototype -> 0.dp
+            isScrolled -> 8.dp
+            else -> 4.dp
+        },
+        animationSpec = tween(180),
+        label = "searchRowElevation",
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -50,9 +77,14 @@ fun SearchRow(
             .clickable(onClick = onClick)
             .testTag("search_row"),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = containerColor,
+        border = if (style.isPrototype) {
+            BorderStroke(1.dp, style.searchBarBorder)
+        } else {
+            null
+        },
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = shadowElevation,
     ) {
         Row(
             modifier = Modifier
@@ -81,10 +113,10 @@ fun SearchRow(
                 Text(
                     text = if (hasQuery) query else "Search titles and tags",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (hasQuery) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        hasQuery -> MaterialTheme.colorScheme.onSurface
+                        style.isPrototype -> Color.White
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -93,7 +125,12 @@ fun SearchRow(
             if (shortcutHint != null && query.isBlank()) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    color = if (style.isPrototype) {
+                        style.searchShortcutBackground
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
                     tonalElevation = 0.dp,
                 ) {
                     Text(

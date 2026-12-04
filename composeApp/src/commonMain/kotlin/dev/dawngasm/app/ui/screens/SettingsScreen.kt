@@ -7,8 +7,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
@@ -48,14 +53,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -80,10 +89,19 @@ import dev.dawngasm.app.data.ImportMode
 import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncConfig
 import dev.dawngasm.app.data.SyncStatus
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.SearchSyntax
 import dev.dawngasm.app.model.TagSuggestion
 import dev.dawngasm.app.platform.SettingsPlatformActions
+import dev.dawngasm.app.ui.components.prototypeOutlinedTextFieldColors
+import dev.dawngasm.app.ui.theme.DarkBackground
+import dev.dawngasm.app.ui.theme.DarkPrimary
+import dev.dawngasm.app.ui.theme.DarkPrimaryContainer
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
+import dev.dawngasm.app.ui.theme.SaikouBackground
+import dev.dawngasm.app.ui.theme.SaikouBorderHover
+import dev.dawngasm.app.ui.theme.SaikouPrimary
 import dev.dawngasm.app.util.Clock
 import dev.dawngasm.app.util.compactScore
 import kotlinx.coroutines.CancellationException
@@ -102,8 +120,10 @@ fun SettingsScreen(
     hotaudioConnected: Boolean,
     audiochanConnected: Boolean,
     mediaSessionServiceEnabled: Boolean = true,
+    theme: AppTheme = AppTheme.DEFAULT,
     syncStatus: SyncStatus = SyncStatus(),
     onToggleMediaSessionService: (Boolean) -> Unit = {},
+    onThemeChange: (AppTheme) -> Unit = {},
     onClearHotaudioClearance: () -> Unit,
     onClearAudiochanClearance: () -> Unit,
     onAddBlockedTag: (String) -> Unit,
@@ -124,8 +144,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     wideLayout: Boolean = false,
     showTitle: Boolean = true,
+    bottomInset: Dp = 0.dp,
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val clearanceDetail = platform.hotaudioClearanceDetail()
     var tagDraft by rememberSaveable { mutableStateOf("") }
     var tagSuggestions by remember { mutableStateOf(emptyList<TagSuggestion>()) }
@@ -205,6 +227,13 @@ fun SettingsScreen(
             )
         },
         { sectionModifier ->
+            ThemeSection(
+                modifier = sectionModifier,
+                selectedTheme = theme,
+                onThemeChange = onThemeChange,
+            )
+        },
+        { sectionModifier ->
             HotaudioSection(
                 modifier = sectionModifier,
                 connected = hotaudioConnected,
@@ -257,10 +286,14 @@ fun SettingsScreen(
             start = horizontalPadding,
             end = horizontalPadding,
             top = if (wideLayout) 20.dp else 24.dp,
-            bottom = 32.dp,
+            bottom = 32.dp + bottomInset,
         ),
         verticalArrangement = Arrangement.spacedBy(
-            if (wideLayout) Dimens.DesktopSectionGap else 14.dp,
+            when {
+                wideLayout -> Dimens.DesktopSectionGap
+                style.isPrototype -> 16.dp
+                else -> 14.dp
+            },
         ),
     ) {
         if (showTitle) {
@@ -395,18 +428,35 @@ private fun BlockedTagsSection(
                         ),
                     ) {
                         blockedTags.forEach { tag ->
-                            InputChip(
-                                selected = true,
-                                onClick = { onRemoveBlockedTag(tag) },
-                                label = { Text(tag) },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remove $tag",
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                            )
+                            val style = LocalDawngasmVisualStyle.current
+                            val chipTrailingIcon: @Composable () -> Unit = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Remove $tag",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            if (style.isPrototype) {
+                                InputChip(
+                                    selected = true,
+                                    onClick = { onRemoveBlockedTag(tag) },
+                                    colors = InputChipDefaults.inputChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                        selectedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    border = null,
+                                    label = { Text(tag) },
+                                    trailingIcon = chipTrailingIcon,
+                                )
+                            } else {
+                                InputChip(
+                                    selected = true,
+                                    onClick = { onRemoveBlockedTag(tag) },
+                                    label = { Text(tag) },
+                                    trailingIcon = chipTrailingIcon,
+                                )
+                            }
                         }
                     }
                 }
@@ -420,6 +470,7 @@ private fun BlockedTagsSection(
                     .testTag("blocked_tag_field"),
                 singleLine = true,
                 shape = CircleShape,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = { Text("Type a tag, e.g. incest") },
                 trailingIcon = {
                     when {
@@ -577,6 +628,116 @@ private fun DownloadedEntriesSection(
             Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
             Spacer(modifier = Modifier.size(8.dp))
             Text("Remove downloaded entries")
+        }
+    }
+}
+
+@Composable
+private fun ThemeSection(
+    selectedTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = LocalDawngasmVisualStyle.current
+    SectionCard(
+        modifier = modifier,
+        icon = Icons.Outlined.Palette,
+        title = "Theme",
+        subtitle = "Switch between Classic Pink and the Saikou prototype look.",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppTheme.entries.forEach { option ->
+                val selected = option == selectedTheme
+                val borderColor = when {
+                    selected -> MaterialTheme.colorScheme.primary
+                    style.isPrototype -> style.borderSubtle
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                }
+                val containerColor = if (selected) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { onThemeChange(option) }
+                        .testTag("theme_option_${option.id}"),
+                    shape = MaterialTheme.shapes.large,
+                    color = containerColor,
+                    border = BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = borderColor,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ThemeSwatch(option = option)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = option.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (selected) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ) {
+                                Text(
+                                    text = "Active",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(option: AppTheme) {
+    val (bg, primary, accent) = when (option) {
+        AppTheme.PINK -> Triple(DarkBackground, DarkPrimary, DarkPrimaryContainer)
+        AppTheme.SAIKOU -> Triple(SaikouBackground, SaikouPrimary, SaikouBorderHover)
+    }
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, accent.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(primary),
+            )
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            )
         }
     }
 }
@@ -774,6 +935,7 @@ private fun EncryptedBackupSection(
                     .testTag("backup_export_password"),
                 singleLine = true,
                 shape = CircleShape,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = { Text("Backup password") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
@@ -842,7 +1004,13 @@ private fun EncryptedBackupSection(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(
+                color = if (LocalDawngasmVisualStyle.current.isPrototype) {
+                    LocalDawngasmVisualStyle.current.borderSubtle
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                },
+            )
 
             Text(
                 text = "Import",
@@ -857,6 +1025,7 @@ private fun EncryptedBackupSection(
                     .testTag("backup_import_source"),
                 maxLines = 3,
                 shape = MaterialTheme.shapes.large,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = { Text("Paste DAWNGASM-ENC-V1:... text, HTTPS/Gist link, or file path") },
             )
             OutlinedTextField(
@@ -867,6 +1036,7 @@ private fun EncryptedBackupSection(
                     .testTag("backup_import_password"),
                 singleLine = true,
                 shape = CircleShape,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = { Text("Decryption password") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
@@ -1061,6 +1231,7 @@ private fun CrossDeviceSyncSection(
                     .testTag("sync_remote_url"),
                 singleLine = true,
                 shape = CircleShape,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = {
                     Text(
                         when (selectedBackend) {
@@ -1080,6 +1251,7 @@ private fun CrossDeviceSyncSection(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = CircleShape,
+                    colors = settingsOutlinedTextFieldColors(),
                     placeholder = { Text("Gist filename (${SyncConfig.DEFAULT_GIST_FILENAME})") },
                 )
             }
@@ -1091,6 +1263,7 @@ private fun CrossDeviceSyncSection(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = CircleShape,
+                    colors = settingsOutlinedTextFieldColors(),
                     placeholder = {
                         Text(
                             if (selectedBackend == SyncBackendType.GITHUB_GIST) {
@@ -1112,6 +1285,7 @@ private fun CrossDeviceSyncSection(
                     .testTag("sync_password"),
                 singleLine = true,
                 shape = CircleShape,
+                colors = settingsOutlinedTextFieldColors(),
                 placeholder = { Text("Encryption password") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
@@ -1199,6 +1373,16 @@ private fun CrossDeviceSyncSection(
 }
 
 @Composable
+private fun settingsOutlinedTextFieldColors(): TextFieldColors {
+    val style = LocalDawngasmVisualStyle.current
+    return if (style.isPrototype) {
+        prototypeOutlinedTextFieldColors(style)
+    } else {
+        OutlinedTextFieldDefaults.colors()
+    }
+}
+
+@Composable
 private fun SectionCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
@@ -1206,10 +1390,12 @@ private fun SectionCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1240,7 +1426,13 @@ private fun SectionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(
+                color = if (style.isPrototype) {
+                    style.borderSubtle
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                },
+            )
             Spacer(modifier = Modifier.height(14.dp))
             content()
         }

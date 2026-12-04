@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.platform.SettingsPlatformActions
+import dev.dawngasm.app.ui.theme.DawngasmTheme
 
 /**
  * Android host for the shared Compose Multiplatform UI. It adapts the existing
@@ -159,12 +160,14 @@ fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
         }
     }
 
-    DawngasmApp(
-        state = state,
-        progress = progress,
-        messages = viewModel.messages,
-        actions = viewModel,
-        settingsPlatform = settingsPlatform,
-        appVersion = BuildConfig.VERSION_NAME,
-    )
+    DawngasmTheme(theme = state.theme) {
+        DawngasmApp(
+            state = state,
+            progress = progress,
+            messages = viewModel.messages,
+            actions = viewModel,
+            settingsPlatform = settingsPlatform,
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
 }

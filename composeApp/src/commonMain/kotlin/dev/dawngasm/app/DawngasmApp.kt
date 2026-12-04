@@ -326,6 +326,7 @@ fun DawngasmApp(
                 showSearchRow = !desktop,
                 showSimilarAction = desktop,
                 pullToRefreshEnabled = !desktop,
+                currentTrackId = state.player.currentTrack?.id,
                 horizontalPadding = horizontalPadding,
                 contentTopPadding = if (desktop) 16.dp else 8.dp,
             )
@@ -347,6 +348,7 @@ fun DawngasmApp(
                 bottomInset = bottomInset,
                 showTabs = !desktop,
                 showSimilarAction = desktop,
+                currentTrackId = state.player.currentTrack?.id,
                 horizontalPadding = horizontalPadding,
                 contentTopPadding = if (desktop) 16.dp else Dimens.ScreenHorizontalPadding,
             )
@@ -359,8 +361,10 @@ fun DawngasmApp(
                 hotaudioConnected = state.hotaudioConnected,
                 audiochanConnected = state.audiochanConnected,
                 mediaSessionServiceEnabled = state.mediaSessionServiceEnabled,
+                theme = state.theme,
                 syncStatus = state.syncStatus,
                 onToggleMediaSessionService = actions::toggleMediaSessionService,
+                onThemeChange = actions::setTheme,
                 onClearHotaudioClearance = actions::clearHotaudioClearance,
                 onClearAudiochanClearance = actions::clearAudiochanClearance,
                 onAddBlockedTag = actions::addBlockedTag,
@@ -378,6 +382,7 @@ fun DawngasmApp(
                 appVersion = appVersion,
                 wideLayout = desktop,
                 showTitle = !desktop,
+                bottomInset = bottomInset,
                 horizontalPadding = horizontalPadding,
             )
         }

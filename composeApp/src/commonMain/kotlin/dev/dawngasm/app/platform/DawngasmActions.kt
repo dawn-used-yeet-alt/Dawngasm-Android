@@ -4,6 +4,7 @@ import dev.dawngasm.app.data.ImportMode
 import dev.dawngasm.app.data.SyncBackendType
 import dev.dawngasm.app.data.SyncConfig
 import dev.dawngasm.app.data.SyncStatus
+import dev.dawngasm.app.model.AppTheme
 import dev.dawngasm.app.model.AuthorSuggestion
 import dev.dawngasm.app.model.SearchRequest
 import dev.dawngasm.app.model.TagSuggestion
@@ -38,6 +39,7 @@ interface DawngasmActions {
     fun refreshAudiochanClearance()
     fun clearAudiochanClearance()
     fun toggleMediaSessionService(enabled: Boolean)
+    fun setTheme(theme: AppTheme)
     suspend fun suggestTags(prefix: String): List<TagSuggestion>
     suspend fun suggestAuthors(prefix: String): List<AuthorSuggestion>
     suspend fun exportEncryptedBackup(password: String): Result<String>

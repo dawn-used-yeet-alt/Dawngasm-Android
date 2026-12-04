@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.data.HotaudioLog
-import dev.dawngasm.app.ui.theme.DawngasmTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -31,9 +30,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         setContent {
-            DawngasmTheme {
-                AndroidDawngasmApp()
-            }
+            AndroidDawngasmApp()
         }
     }
 

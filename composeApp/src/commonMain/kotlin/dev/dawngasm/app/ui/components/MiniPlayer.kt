@@ -19,7 +19,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -72,6 +76,7 @@ import dev.dawngasm.app.model.Track
 import dev.dawngasm.app.state.PlaybackProgress
 import dev.dawngasm.app.state.PlayerUiState
 import dev.dawngasm.app.ui.theme.Dimens
+import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
 import dev.dawngasm.app.util.formatDuration
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -153,6 +158,7 @@ private fun MiniPlayerBody(
     onDismiss: () -> Unit,
     onSeek: (Long) -> Unit,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val scope = rememberCoroutineScope()
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
@@ -233,8 +239,17 @@ private fun MiniPlayerBody(
             }
             .testTag("mini_player"),
         shape = cardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = Dimens.MiniPlayerElevation,
+        color = if (style.isPrototype) {
+            style.miniPlayerBackground
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = if (style.isPrototype) {
+            BorderStroke(1.dp, style.miniPlayerBorder)
+        } else {
+            null
+        },
+        shadowElevation = if (style.isPrototype) 10.dp else Dimens.MiniPlayerElevation,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -270,6 +285,7 @@ private fun MiniPlayerBody(
                         Text(
                             text = current.title,
                             style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (style.isPrototype) FontWeight.Medium else null,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -319,7 +335,13 @@ private fun MiniPlayerBody(
                         modifier = Modifier
                             .size(Dimens.MiniPlayerHeartSize)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                            .background(
+                                if (style.isPrototype) {
+                                    style.hoverTint
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                                },
+                            )
                             .clickable(role = Role.Button, onClick = onToggleSave)
                             .testTag("mini_player_save"),
                         contentAlignment = Alignment.Center,
@@ -343,7 +365,11 @@ private fun MiniPlayerBody(
                         indeterminate = player.isLoading,
                         onClick = onTogglePlayPause,
                         enabled = true,
-                        backgroundColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f),
+                        backgroundColor = if (style.isPrototype) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
+                        },
                         progressColor = MaterialTheme.colorScheme.primary,
                         buttonColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("mini_player_play_pause"),
@@ -369,6 +395,13 @@ private fun MiniPlayerBody(
                             .size(Dimens.MiniPlayerNextSize)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .then(
+                                if (style.isPrototype) {
+                                    Modifier.border(1.dp, style.nextButtonBorder, CircleShape)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable(role = Role.Button, onClick = onNextTrack)
                             .testTag("mini_player_next"),
                         contentAlignment = Alignment.Center,
@@ -444,17 +477,40 @@ private fun MiniPlayerBody(
                             .padding(horizontal = 4.dp)
                             .offset(y = (-6).dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = formatDuration(currentPositionMs),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            text = if (progress.durationMs > 0) formatDuration(progress.durationMs) else "0:00",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (progress.durationMs > 0) formatDuration(progress.durationMs) else "0:00",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (style.isPrototype) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button, onClick = onDismiss)
+                                        .testTag("mini_player_dismiss"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Dismiss player",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

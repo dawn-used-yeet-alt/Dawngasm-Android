@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.remember
 import dev.dawngasm.app.data.AppPreferences
 import dev.dawngasm.app.data.CookieUtils
 import dev.dawngasm.app.data.HotaudioLog
@@ -25,7 +26,8 @@ class HotaudioClearanceActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            DawngasmTheme {
+            val theme = remember { AppPreferences(this@HotaudioClearanceActivity).theme() }
+            DawngasmTheme(theme = theme) {
                 HotaudioClearanceScreen(
                     onClearanceCaptured = { rawCookie, userAgent, ip, family ->
                         captureClearance(rawCookie, userAgent, ip, family)
