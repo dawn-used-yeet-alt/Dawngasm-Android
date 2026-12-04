@@ -148,7 +148,7 @@ fun TrackCard(
         },
         border = if (style.isPrototype) {
             BorderStroke(
-                width = 1.dp,
+                width = 2.dp,
                 color = if (isPlaying) style.playingCardBorder else style.borderSubtle,
             )
         } else {

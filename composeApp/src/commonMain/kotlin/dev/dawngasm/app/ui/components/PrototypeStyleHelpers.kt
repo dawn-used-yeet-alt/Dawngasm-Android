@@ -95,7 +95,7 @@ fun Modifier.topCenterlineFadeMask(
 @Composable
 fun prototypeOutlinedTextFieldColors(style: DawngasmVisualStyle): TextFieldColors =
     OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        focusedBorderColor = style.borderHover,
         unfocusedBorderColor = style.borderInput,
         focusedLabelColor = MaterialTheme.colorScheme.primary,
         unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,

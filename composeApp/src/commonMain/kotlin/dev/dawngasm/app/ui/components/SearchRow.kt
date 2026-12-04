@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -51,21 +52,16 @@ fun SearchRow(
     val containerColor by animateColorAsState(
         targetValue = when {
             !style.isPrototype -> MaterialTheme.colorScheme.surfaceContainerHigh
-            isScrolled -> style.floatingGlassScrolledBackground
-            else -> style.floatingGlassBackground
+            isScrolled -> style.searchBarScrolledBackground
+            else -> style.searchBarBackground
         },
         animationSpec = tween(180),
         label = "searchRowBg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isScrolled) style.floatingGlassScrolledBorder else style.floatingGlassBorder,
-        animationSpec = tween(180),
-        label = "searchRowBorder",
-    )
     val shadowElevation by animateDpAsState(
         targetValue = when {
             !style.isPrototype -> 0.dp
-            isScrolled -> 10.dp
+            isScrolled -> 8.dp
             else -> 4.dp
         },
         animationSpec = tween(180),
@@ -86,8 +82,8 @@ fun SearchRow(
             BorderStroke(
                 width = 1.dp,
                 brush = floatingGlassBorderBrush(
-                    borderColor = borderColor,
-                    topSheenColor = style.floatingGlassTopSheen,
+                    borderColor = style.searchBarBorder,
+                    topSheenColor = style.searchBarTopSheen,
                 ),
             )
         } else {
@@ -108,11 +104,7 @@ fun SearchRow(
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = if (style.isPrototype) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(Dimens.SearchIconSize),
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -127,10 +119,10 @@ fun SearchRow(
                 Text(
                     text = if (hasQuery) query else "Search titles and tags",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (hasQuery) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        hasQuery -> MaterialTheme.colorScheme.onSurface
+                        style.isPrototype -> Color.White
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -139,7 +131,12 @@ fun SearchRow(
             if (shortcutHint != null && query.isBlank()) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    color = if (style.isPrototype) {
+                        style.searchShortcutBackground
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
                     tonalElevation = 0.dp,
                 ) {
                     Text(

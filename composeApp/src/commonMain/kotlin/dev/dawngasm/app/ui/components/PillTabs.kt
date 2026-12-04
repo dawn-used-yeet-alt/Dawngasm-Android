@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -59,16 +60,11 @@ fun PillTabs(
     val containerColor by animateColorAsState(
         targetValue = when {
             !style.isPrototype -> MaterialTheme.colorScheme.surfaceContainerHigh
-            isScrolled -> style.floatingGlassScrolledBackground
-            else -> style.floatingGlassBackground
+            isScrolled -> style.pillTabsScrolledBackground
+            else -> style.pillTabsBackground
         },
         animationSpec = tween(180),
         label = "pillTabsBg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isScrolled) style.floatingGlassScrolledBorder else style.floatingGlassBorder,
-        animationSpec = tween(180),
-        label = "pillTabsBorder",
     )
     val shadowElevation by animateDpAsState(
         targetValue = when {
@@ -91,8 +87,8 @@ fun PillTabs(
             BorderStroke(
                 width = 1.dp,
                 brush = floatingGlassBorderBrush(
-                    borderColor = borderColor,
-                    topSheenColor = style.floatingGlassTopSheen,
+                    borderColor = style.pillTabsBorder,
+                    topSheenColor = style.pillTabsTopSheen,
                 ),
             )
         } else {
@@ -182,11 +178,12 @@ private fun PillTabItem(
     testTag: String,
     modifier: Modifier = Modifier,
 ) {
+    val style = LocalDawngasmVisualStyle.current
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.onPrimary
+            style.isPrototype -> Color.White
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = tween(180),
         label = "pillTabColor",

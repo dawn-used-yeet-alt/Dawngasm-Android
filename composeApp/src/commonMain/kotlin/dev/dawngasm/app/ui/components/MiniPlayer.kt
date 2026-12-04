@@ -248,8 +248,8 @@ private fun MiniPlayerBody(
             BorderStroke(
                 width = 1.dp,
                 brush = floatingGlassBorderBrush(
-                    borderColor = style.floatingGlassBorder,
-                    topSheenColor = style.floatingGlassTopSheen,
+                    borderColor = style.miniPlayerBorder,
+                    topSheenColor = style.pillTabsTopSheen,
                 ),
             )
         } else {

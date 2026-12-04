@@ -117,8 +117,8 @@ class AppPreferencesTest {
         val prefs = AppPreferences(settings)
         assertEquals(AppTheme.PINK, prefs.theme())
 
-        prefs.saveTheme(AppTheme.MIDNIGHT_ROSE)
-        assertEquals(AppTheme.MIDNIGHT_ROSE, prefs.theme())
+        prefs.saveTheme(AppTheme.SAIKOU)
+        assertEquals(AppTheme.SAIKOU, prefs.theme())
 
         settings.putString(AppPreferences.KEY_THEME, "unknown")
         assertEquals(AppTheme.PINK, prefs.theme())

@@ -10,10 +10,10 @@ enum class AppTheme(
         label = "Classic Pink",
         description = "Material 3 pink palette following system light and dark mode.",
     ),
-    MIDNIGHT_ROSE(
-        id = "midnight_rose",
-        label = "Midnight Rose",
-        description = "Blue-black & hotpink with frosted topbars and highlighted tags.",
+    SAIKOU(
+        id = "saikou",
+        label = "Saikou",
+        description = "Charcoal & hot pink with frosted topbars and highlighted tags.",
     );
 
     companion object {

@@ -587,7 +587,7 @@ private fun DesktopSearchPanel(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(style.scrimColor)
+                .background(style.desktopScrimColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

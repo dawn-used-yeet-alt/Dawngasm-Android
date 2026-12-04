@@ -99,9 +99,9 @@ import dev.dawngasm.app.ui.theme.DarkPrimary
 import dev.dawngasm.app.ui.theme.DarkPrimaryContainer
 import dev.dawngasm.app.ui.theme.Dimens
 import dev.dawngasm.app.ui.theme.LocalDawngasmVisualStyle
-import dev.dawngasm.app.ui.theme.MidnightRoseBackground
-import dev.dawngasm.app.ui.theme.MidnightRosePrimary
-import dev.dawngasm.app.ui.theme.MidnightRoseSecondary
+import dev.dawngasm.app.ui.theme.SaikouBackground
+import dev.dawngasm.app.ui.theme.SaikouBorderHover
+import dev.dawngasm.app.ui.theme.SaikouPrimary
 import dev.dawngasm.app.util.Clock
 import dev.dawngasm.app.util.compactScore
 import kotlinx.coroutines.CancellationException
@@ -643,7 +643,7 @@ private fun ThemeSection(
         modifier = modifier,
         icon = Icons.Outlined.Palette,
         title = "Theme",
-        subtitle = "Switch between Classic Pink and the Midnight Rose prototype look.",
+        subtitle = "Switch between Classic Pink and the Saikou prototype look.",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppTheme.entries.forEach { option ->
@@ -715,7 +715,7 @@ private fun ThemeSection(
 private fun ThemeSwatch(option: AppTheme) {
     val (bg, primary, accent) = when (option) {
         AppTheme.PINK -> Triple(DarkBackground, DarkPrimary, DarkPrimaryContainer)
-        AppTheme.MIDNIGHT_ROSE -> Triple(MidnightRoseBackground, MidnightRosePrimary, MidnightRoseSecondary)
+        AppTheme.SAIKOU -> Triple(SaikouBackground, SaikouPrimary, SaikouBorderHover)
     }
     Box(
         modifier = Modifier

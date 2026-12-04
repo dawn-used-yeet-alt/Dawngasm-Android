@@ -85,39 +85,39 @@ val PinkDarkColorScheme = darkColorScheme(
     inversePrimary = DarkInversePrimary,
 )
 
-val MidnightRoseColorScheme = darkColorScheme(
-    primary = MidnightRosePrimary,
-    onPrimary = MidnightRoseOnPrimary,
-    primaryContainer = MidnightRosePrimaryContainer,
-    onPrimaryContainer = MidnightRoseOnPrimaryContainer,
-    secondary = MidnightRoseSecondary,
-    onSecondary = MidnightRoseOnSecondary,
-    secondaryContainer = MidnightRoseSecondaryContainer,
-    onSecondaryContainer = MidnightRoseOnSecondaryContainer,
-    tertiary = MidnightRoseTertiary,
-    onTertiary = MidnightRoseOnTertiary,
-    tertiaryContainer = MidnightRoseTertiaryContainer,
-    onTertiaryContainer = MidnightRoseOnTertiaryContainer,
-    error = MidnightRoseError,
-    onError = MidnightRoseOnError,
-    errorContainer = MidnightRoseErrorContainer,
-    onErrorContainer = MidnightRoseOnErrorContainer,
-    background = MidnightRoseBackground,
-    onBackground = MidnightRoseOnBackground,
-    surface = MidnightRoseSurface,
-    onSurface = MidnightRoseOnSurface,
-    surfaceVariant = MidnightRoseSurfaceVariant,
-    onSurfaceVariant = MidnightRoseOnSurfaceVariant,
-    surfaceContainerLowest = MidnightRoseSurfaceContainerLowest,
-    surfaceContainerLow = MidnightRoseSurfaceContainerLow,
-    surfaceContainer = MidnightRoseSurfaceContainer,
-    surfaceContainerHigh = MidnightRoseSurfaceContainerHigh,
-    surfaceContainerHighest = MidnightRoseSurfaceContainerHighest,
-    outline = MidnightRoseOutline,
-    outlineVariant = MidnightRoseOutlineVariant,
-    inverseSurface = MidnightRoseInverseSurface,
-    inverseOnSurface = MidnightRoseInverseOnSurface,
-    inversePrimary = MidnightRoseInversePrimary,
+val SaikouColorScheme = darkColorScheme(
+    primary = SaikouPrimary,
+    onPrimary = SaikouOnPrimary,
+    primaryContainer = SaikouPrimaryContainer,
+    onPrimaryContainer = SaikouOnPrimaryContainer,
+    secondary = SaikouSecondary,
+    onSecondary = SaikouOnSecondary,
+    secondaryContainer = SaikouSecondaryContainer,
+    onSecondaryContainer = SaikouOnSecondaryContainer,
+    tertiary = SaikouTertiary,
+    onTertiary = SaikouOnTertiary,
+    tertiaryContainer = SaikouTertiaryContainer,
+    onTertiaryContainer = SaikouOnTertiaryContainer,
+    error = SaikouError,
+    onError = SaikouOnError,
+    errorContainer = SaikouErrorContainer,
+    onErrorContainer = SaikouOnErrorContainer,
+    background = SaikouBackground,
+    onBackground = SaikouOnBackground,
+    surface = SaikouSurface,
+    onSurface = SaikouOnSurface,
+    surfaceVariant = SaikouSurfaceVariant,
+    onSurfaceVariant = SaikouOnSurfaceVariant,
+    surfaceContainerLowest = SaikouSurfaceContainerLowest,
+    surfaceContainerLow = SaikouSurfaceContainerLow,
+    surfaceContainer = SaikouSurfaceContainer,
+    surfaceContainerHigh = SaikouSurfaceContainerHigh,
+    surfaceContainerHighest = SaikouSurfaceContainerHighest,
+    outline = SaikouOutline,
+    outlineVariant = SaikouOutlineVariant,
+    inverseSurface = SaikouInverseSurface,
+    inverseOnSurface = SaikouInverseOnSurface,
+    inversePrimary = SaikouInversePrimary,
 )
 
 @Immutable
@@ -128,12 +128,17 @@ data class DawngasmVisualStyle(
     val borderHover: Color = Color.Transparent,
     val borderInput: Color = Color.Transparent,
     val hoverTint: Color = Color.Transparent,
-    val floatingGlassBackground: Color = Color.Transparent,
-    val floatingGlassScrolledBackground: Color = Color.Transparent,
-    val floatingGlassBorder: Color = Color.Transparent,
-    val floatingGlassScrolledBorder: Color = Color.Transparent,
-    val floatingGlassTopSheen: Color = Color.Transparent,
+    val searchBarBackground: Color = Color.Transparent,
+    val searchBarScrolledBackground: Color = Color.Transparent,
+    val searchBarBorder: Color = Color.Transparent,
+    val searchBarTopSheen: Color = Color.Transparent,
+    val searchShortcutBackground: Color = Color.Transparent,
+    val pillTabsBackground: Color = Color.Transparent,
+    val pillTabsScrolledBackground: Color = Color.Transparent,
+    val pillTabsBorder: Color = Color.Transparent,
+    val pillTabsTopSheen: Color = Color.Transparent,
     val miniPlayerBackground: Color = Color.Transparent,
+    val miniPlayerBorder: Color = Color.Transparent,
     val nextButtonBorder: Color = Color.Transparent,
     val playingCardBackground: Color = Color.Transparent,
     val playingCardBorder: Color = Color.Transparent,
@@ -141,6 +146,7 @@ data class DawngasmVisualStyle(
     val tagColor: Color = Color.Unspecified,
     val authorColor: Color = Color.Unspecified,
     val scrimColor: Color = Color.Black.copy(alpha = 0.32f),
+    val desktopScrimColor: Color = Color.Black.copy(alpha = 0.32f),
     val navActiveIndicatorBorder: Color = Color.Transparent,
 )
 
@@ -149,27 +155,33 @@ private val PinkVisualStyle = DawngasmVisualStyle(
     isPrototype = false,
 )
 
-private val MidnightRoseVisualStyle = DawngasmVisualStyle(
-    theme = AppTheme.MIDNIGHT_ROSE,
+private val SaikouVisualStyle = DawngasmVisualStyle(
+    theme = AppTheme.SAIKOU,
     isPrototype = true,
-    borderSubtle = MidnightRoseBorderSubtle,
-    borderHover = MidnightRoseBorderHover,
-    borderInput = MidnightRoseBorderInput,
-    hoverTint = MidnightRoseHoverTint,
-    floatingGlassBackground = MidnightRoseFloatingGlassBackground,
-    floatingGlassScrolledBackground = MidnightRoseFloatingGlassScrolledBackground,
-    floatingGlassBorder = MidnightRoseFloatingGlassBorder,
-    floatingGlassScrolledBorder = MidnightRoseFloatingGlassScrolledBorder,
-    floatingGlassTopSheen = MidnightRoseFloatingGlassTopSheen,
-    miniPlayerBackground = MidnightRoseMiniPlayerBackground,
-    nextButtonBorder = MidnightRoseNextButtonBorder,
-    playingCardBackground = MidnightRosePlayingCardBackground,
-    playingCardBorder = MidnightRosePlayingCardBorder,
-    leadTagColor = MidnightRoseLeadTagColor,
-    tagColor = MidnightRoseTagColor,
-    authorColor = MidnightRoseAuthorColor,
-    scrimColor = MidnightRoseScrimColor,
-    navActiveIndicatorBorder = MidnightRoseNavActiveIndicatorBorder,
+    borderSubtle = SaikouBorderSubtle,
+    borderHover = SaikouBorderHover,
+    borderInput = SaikouBorderInput,
+    hoverTint = SaikouHoverTint,
+    searchBarBackground = SaikouSearchBarBackground,
+    searchBarScrolledBackground = SaikouSearchBarScrolledBackground,
+    searchBarBorder = SaikouBorderSubtle,
+    searchBarTopSheen = SaikouSearchBarTopSheen,
+    searchShortcutBackground = SaikouSearchShortcutBackground,
+    pillTabsBackground = SaikouPillTabsBackground,
+    pillTabsScrolledBackground = SaikouPillTabsScrolledBackground,
+    pillTabsBorder = SaikouBorderInput,
+    pillTabsTopSheen = SaikouPillTabsTopSheen,
+    miniPlayerBackground = SaikouMiniPlayerBackground,
+    miniPlayerBorder = SaikouBorderInput,
+    nextButtonBorder = SaikouNextButtonBorder,
+    playingCardBackground = SaikouPlayingCardBackground,
+    playingCardBorder = SaikouPlayingCardBorder,
+    leadTagColor = SaikouLeadTagColor,
+    tagColor = SaikouTagColor,
+    authorColor = SaikouAuthorColor,
+    scrimColor = SaikouScrimColor,
+    desktopScrimColor = SaikouDesktopScrimColor,
+    navActiveIndicatorBorder = SaikouNavActiveIndicatorBorder,
 )
 
 val LocalDawngasmVisualStyle = staticCompositionLocalOf { PinkVisualStyle }
@@ -182,17 +194,17 @@ fun DawngasmTheme(
 ) {
     val effectiveDarkTheme = when (theme) {
         AppTheme.PINK -> darkTheme
-        AppTheme.MIDNIGHT_ROSE -> true
+        AppTheme.SAIKOU -> true
     }
     PlatformThemeEffect(effectiveDarkTheme)
 
     val colorScheme = when (theme) {
         AppTheme.PINK -> if (darkTheme) PinkDarkColorScheme else PinkLightColorScheme
-        AppTheme.MIDNIGHT_ROSE -> MidnightRoseColorScheme
+        AppTheme.SAIKOU -> SaikouColorScheme
     }
     val visualStyle = when (theme) {
         AppTheme.PINK -> PinkVisualStyle
-        AppTheme.MIDNIGHT_ROSE -> MidnightRoseVisualStyle
+        AppTheme.SAIKOU -> SaikouVisualStyle
     }
 
     CompositionLocalProvider(LocalDawngasmVisualStyle provides visualStyle) {
