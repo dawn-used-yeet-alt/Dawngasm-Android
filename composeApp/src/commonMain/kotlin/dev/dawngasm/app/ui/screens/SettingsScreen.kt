@@ -535,9 +535,7 @@ private fun BlockedTagsSection(
             }
         },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column {
             if (blockedTags.isEmpty()) {
                 Text(
                     text = "No blocked tags",
@@ -624,6 +622,8 @@ private fun BlockedTagsSection(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
             OutlinedTextField(
                 value = tagDraft,
                 onValueChange = onTagDraftChange,
@@ -657,11 +657,13 @@ private fun BlockedTagsSection(
 
             AnimatedVisibility(
                 visible = tagSuggestions.isNotEmpty(),
-                enter = fadeIn() + expandVertically(animationSpec = ExpressiveSizeSpring),
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
                 exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
@@ -997,12 +999,12 @@ private fun CrossDeviceSyncSection(
             }
         },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column {
             if (config.enabled && config.remoteUrl.isNotBlank()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1052,7 +1054,7 @@ private fun CrossDeviceSyncSection(
                 enter = fadeIn(tween(180)) + expandVertically(animationSpec = ExpressiveSizeSpring),
                 exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
                     OutlinedTextField(
                         value = remoteUrl,
                         onValueChange = { remoteUrl = it },
@@ -1082,7 +1084,9 @@ private fun CrossDeviceSyncSection(
                         OutlinedTextField(
                             value = gistFilename,
                             onValueChange = { gistFilename = it },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
                             singleLine = true,
                             shape = CircleShape,
                             colors = settingsOutlinedTextFieldColors(),
@@ -1098,7 +1102,9 @@ private fun CrossDeviceSyncSection(
                         OutlinedTextField(
                             value = authToken,
                             onValueChange = { authToken = it },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
                             singleLine = true,
                             shape = CircleShape,
                             colors = settingsOutlinedTextFieldColors(),
@@ -1114,6 +1120,8 @@ private fun CrossDeviceSyncSection(
                             visualTransformation = PasswordVisualTransformation(),
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     OutlinedTextField(
                         value = syncPassword,
@@ -1131,6 +1139,8 @@ private fun CrossDeviceSyncSection(
                             imeAction = ImeAction.Done,
                         ),
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1217,6 +1227,7 @@ private fun CrossDeviceSyncSection(
                 exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 FlowRow(
+                    modifier = Modifier.padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -1275,9 +1286,7 @@ private fun EncryptedBackupSection(
             )
         },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column {
             AnimatedContent(
                 targetState = activeTab,
                 transitionSpec = {
@@ -1478,7 +1487,9 @@ private fun EncryptedBackupSection(
                 exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = ExpressiveCollapseSpring),
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .size(18.dp),
                     strokeWidth = 2.dp,
                 )
             }
@@ -1493,6 +1504,7 @@ private fun EncryptedBackupSection(
                         text = msg,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp),
                     )
                 }
             }
