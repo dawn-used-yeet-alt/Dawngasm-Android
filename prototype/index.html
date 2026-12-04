@@ -320,6 +320,31 @@
     </div>
   </div>
 
+  <!-- Color Studio (live theme customizer) -->
+  <button class="theme-toggle" id="theme-studio-toggle" type="button" aria-expanded="false" aria-controls="theme-studio" title="Customize colors">
+    <span class="icon" data-icon="palette"></span>
+    <span>Colors</span>
+  </button>
+
+  <aside class="theme-studio" id="theme-studio" aria-label="Color Studio" hidden>
+    <div class="theme-studio__header">
+      <div class="theme-studio__title-wrap">
+        <span class="icon" data-icon="palette"></span>
+        <h2 class="theme-studio__title">Color Studio</h2>
+      </div>
+      <div class="theme-studio__actions">
+        <button class="theme-studio__action" id="theme-copy-css" type="button" title="Copy CSS variables">Copy CSS</button>
+        <button class="theme-studio__action" id="theme-reset" type="button" title="Reset all colors">Reset</button>
+        <button class="theme-studio__close" id="theme-studio-close" type="button" aria-label="Close Color Studio">
+          <span class="icon" data-icon="closeRounded"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="theme-studio__presets" id="theme-presets"></div>
+    <div class="theme-studio__groups" id="theme-groups"></div>
+  </aside>
+
   <script src="app.js"></script>
 </body>
 </html>
