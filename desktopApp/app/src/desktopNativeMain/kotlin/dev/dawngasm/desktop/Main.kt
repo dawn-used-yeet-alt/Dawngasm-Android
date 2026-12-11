@@ -39,31 +39,12 @@ import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.system.exitProcess
 
-private fun configureLinuxCaBundle() {
-    if (DesktopPlatform.os != DesktopPlatform.Os.LINUX) return
-    val existingCurl = DesktopPlatform.env("CURL_CA_BUNDLE")
-    val existingSsl = DesktopPlatform.env("SSL_CERT_FILE")
-    if (existingCurl != null && existingSsl != null) return
-    val candidates = listOf(
-        "/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
-        "/etc/pki/tls/certs/ca-bundle.crt",                    // Fedora, RHEL, CentOS
-        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",   // Fedora/RHEL ca-trust
-        "/etc/ssl/ca-bundle.pem",                              // openSUSE
-        "/etc/ssl/cert.pem",                                   // Void, macOS-style Linux
-    )
-    val found = candidates.firstOrNull {
-        dev.dawngasm.app.data.PlatformFileOps.fileExists(it)
-    } ?: return
-    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-    if (existingCurl == null) platform.posix.setenv("CURL_CA_BUNDLE", found, 0)
-    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-    if (existingSsl == null) platform.posix.setenv("SSL_CERT_FILE", found, 0)
-}
+internal expect fun configurePlatformEnvironment()
 
 private fun configureNativeRuntime() {
     GC.autotune = true
     GC.heapTriggerCoefficient = 0.75
-    configureLinuxCaBundle()
+    configurePlatformEnvironment()
 }
 
 fun main(args: Array<String>) {
