@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,12 +67,14 @@ import dev.dawngasm.app.state.UiMessage
 import dev.dawngasm.app.ui.components.AppNavBar
 import dev.dawngasm.app.ui.components.AppNavRail
 import dev.dawngasm.app.ui.components.DesktopTopBar
+import dev.dawngasm.app.ui.components.LocalInverseDesktopScroll
 import dev.dawngasm.app.ui.components.MiniPlayer
 import dev.dawngasm.app.ui.components.PillTabs
 import dev.dawngasm.app.ui.components.SearchFab
 import dev.dawngasm.app.ui.components.SearchRow
 import dev.dawngasm.app.ui.components.SearchSheet
 import dev.dawngasm.app.ui.components.UpdateDialogOverlay
+import dev.dawngasm.app.ui.components.inverseDesktopScroll
 import dev.dawngasm.app.ui.screens.HomeScreen
 import dev.dawngasm.app.ui.screens.LibraryScreen
 import dev.dawngasm.app.ui.screens.SettingsScreen
@@ -384,11 +387,13 @@ fun DawngasmApp(
                 hotaudioConnected = state.hotaudioConnected,
                 audiochanConnected = state.audiochanConnected,
                 mediaSessionServiceEnabled = state.mediaSessionServiceEnabled,
+                inverseDesktopScroll = state.inverseDesktopScroll,
                 autoUpdateCheckEnabled = state.updater.autoCheckEnabled,
                 isCheckingUpdates = state.updater.isChecking,
                 theme = state.theme,
                 syncStatus = state.syncStatus,
                 onToggleMediaSessionService = actions::toggleMediaSessionService,
+                onToggleInverseDesktopScroll = actions::toggleInverseDesktopScroll,
                 onToggleAutoUpdateCheck = actions::toggleAutoUpdateCheck,
                 onCheckForUpdates = { actions.checkForUpdates(currentVersion = appVersion, manual = true) },
                 onThemeChange = actions::setTheme,
@@ -407,6 +412,7 @@ fun DawngasmApp(
                 onNotifyMessage = actions::notifyMessage,
                 platform = settingsPlatform,
                 appVersion = appVersion,
+                isDesktop = isDesktop,
                 wideLayout = desktop,
                 showTitle = !desktop,
                 bottomInset = bottomInset,
@@ -415,14 +421,17 @@ fun DawngasmApp(
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRequester(focusRequester)
-            .focusable()
-            .onPreviewKeyEvent { event -> handleCommandKey(event) }
-            .onKeyEvent { event -> handlePlaybackKey(event) },
-    ) {
+    val inverseScroll = isDesktop && state.inverseDesktopScroll
+    CompositionLocalProvider(LocalInverseDesktopScroll provides inverseScroll) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .inverseDesktopScroll(inverseScroll)
+                .focusRequester(focusRequester)
+                .focusable()
+                .onPreviewKeyEvent { event -> handleCommandKey(event) }
+                .onKeyEvent { event -> handlePlaybackKey(event) },
+        ) {
         // Desktop windows below the shell breakpoint get the exact phone
         // layout (bottom navigation), not the tablet rail.
         val useNavigationRail = !isDesktop && maxWidth >= WideLayoutBreakpoint
@@ -707,6 +716,7 @@ fun DawngasmApp(
             onUpdate = actions::startUpdateDownload,
             onDismiss = actions::dismissUpdatePrompt,
         )
+        }
     }
 }
 

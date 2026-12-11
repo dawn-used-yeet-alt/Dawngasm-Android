@@ -32,6 +32,7 @@ data class AppUiState(
     val hotaudioConnected: Boolean = false,
     val audiochanConnected: Boolean = false,
     val mediaSessionServiceEnabled: Boolean = true,
+    val inverseDesktopScroll: Boolean = false,
     val theme: AppTheme = AppTheme.DEFAULT,
     val syncStatus: SyncStatus = SyncStatus(),
     val similarSourceTrack: Track? = null,

@@ -2,7 +2,7 @@
 
 Standalone, lightweight Kotlin/Native desktop shell for Dawngasm. It eliminates
 all JVM runtime overhead (JRE, VLCJ, Swing/AWT) by compiling directly to
-optimized native binaries using Compose Native (1.13.0-beta01), SDL3, KMPlayer,
+optimized native binaries using Compose Native (1.13.0), SDL3, KMPlayer,
 and KMediaNotification.
 
 This build is standalone to decouple from the Android AGP Gradle plugin:
@@ -10,9 +10,9 @@ This build is standalone to decouple from the Android AGP Gradle plugin:
 | Component | Version |
 | --- | --- |
 | Kotlin | 2.4.21 |
-| JetBrains Compose | 1.13.0-beta01 |
-| `compose-native` | 1.13.0-beta01 |
-| `kmplayer` | 0.2.1 |
+| JetBrains Compose | 1.13.0 |
+| `compose-native` | 1.13.0 |
+| `kmplayer` | 0.2.7 |
 | `kmedianotification` | 0.1.1 |
 
 ## Build and Package

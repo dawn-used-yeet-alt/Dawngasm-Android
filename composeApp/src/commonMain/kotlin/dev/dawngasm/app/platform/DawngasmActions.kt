@@ -39,6 +39,7 @@ interface DawngasmActions {
     fun refreshAudiochanClearance()
     fun clearAudiochanClearance()
     fun toggleMediaSessionService(enabled: Boolean)
+    fun toggleInverseDesktopScroll(enabled: Boolean)
     fun setTheme(theme: AppTheme)
     suspend fun suggestTags(prefix: String): List<TagSuggestion>
     suspend fun suggestAuthors(prefix: String): List<AuthorSuggestion>

@@ -39,9 +39,31 @@ import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.system.exitProcess
 
+private fun configureLinuxCaBundle() {
+    if (DesktopPlatform.os != DesktopPlatform.Os.LINUX) return
+    val existingCurl = DesktopPlatform.env("CURL_CA_BUNDLE")
+    val existingSsl = DesktopPlatform.env("SSL_CERT_FILE")
+    if (existingCurl != null && existingSsl != null) return
+    val candidates = listOf(
+        "/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
+        "/etc/pki/tls/certs/ca-bundle.crt",                    // Fedora, RHEL, CentOS
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",   // Fedora/RHEL ca-trust
+        "/etc/ssl/ca-bundle.pem",                              // openSUSE
+        "/etc/ssl/cert.pem",                                   // Void, macOS-style Linux
+    )
+    val found = candidates.firstOrNull {
+        dev.dawngasm.app.data.PlatformFileOps.fileExists(it)
+    } ?: return
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    if (existingCurl == null) platform.posix.setenv("CURL_CA_BUNDLE", found, 0)
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    if (existingSsl == null) platform.posix.setenv("SSL_CERT_FILE", found, 0)
+}
+
 private fun configureNativeRuntime() {
     GC.autotune = true
     GC.heapTriggerCoefficient = 0.75
+    configureLinuxCaBundle()
 }
 
 fun main(args: Array<String>) {
@@ -77,7 +99,12 @@ fun main(args: Array<String>) {
             // breakpoint animates back to the compact, touch-first layout.
             DpSize(1280.dp, 820.dp)
         }
-        val windowState = rememberWindowState(size = initialSize)
+        val initialPlacement = if (prefs.windowMaximized()) {
+            WindowPlacement.Maximized
+        } else {
+            WindowPlacement.Floating
+        }
+        val windowState = rememberWindowState(size = initialSize, placement = initialPlacement)
 
         fun persistWindowState() {
             val width = windowState.size.width
@@ -87,11 +114,13 @@ fun main(args: Array<String>) {
                 val x = (position as? WindowPosition.Absolute)?.x?.value?.roundToInt() ?: 0
                 val y = (position as? WindowPosition.Absolute)?.y?.value?.roundToInt() ?: 0
                 val isMaximized = windowState.placement == WindowPlacement.Maximized
+                val saveW = if (isMaximized) prefs.windowWidth() ?: width.value.roundToInt() else width.value.roundToInt()
+                val saveH = if (isMaximized) prefs.windowHeight() ?: height.value.roundToInt() else height.value.roundToInt()
                 prefs.saveWindowBounds(
                     x = x,
                     y = y,
-                    width = width.value.roundToInt(),
-                    height = height.value.roundToInt(),
+                    width = saveW,
+                    height = saveH,
                     maximized = isMaximized,
                 )
             }
@@ -129,6 +158,7 @@ fun main(args: Array<String>) {
                     prefs = prefs,
                     onOpenHotaudio = { clearanceTarget = ClearanceTarget.HOTAUDIO },
                     onOpenAudiochan = { clearanceTarget = ClearanceTarget.AUDIOCHAN },
+                    onDownloadFolderSelected = { uri -> presenter.setDownloadTree(uri) },
                 )
             }
 

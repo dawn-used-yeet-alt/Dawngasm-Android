@@ -885,6 +885,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
 
     // --- playback -----------------------------------------------------------
 
+    override fun toggleInverseDesktopScroll(enabled: Boolean) {
+        prefs.saveInverseDesktopScroll(enabled)
+        _uiState.update { it.copy(inverseDesktopScroll = enabled) }
+    }
+
     override fun toggleMediaSessionService(enabled: Boolean) {
         if (_uiState.value.mediaSessionServiceEnabled == enabled) return
         prefs.saveMediaSessionServiceEnabled(enabled)

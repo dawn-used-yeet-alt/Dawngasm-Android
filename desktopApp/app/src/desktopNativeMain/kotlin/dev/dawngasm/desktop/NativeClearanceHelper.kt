@@ -73,7 +73,14 @@ object NativeClearanceHelper {
 
                 if (cancelled) return@withContext Result.Failure("cancelled", "Clearance was cancelled.")
 
-                val command = "\"$executable\" < \"$reqPath\" > \"$respPath\""
+                val qExec = DesktopPlatform.shellQuote(executable)
+                val qReq = DesktopPlatform.shellQuote(reqPath.toString())
+                val qResp = DesktopPlatform.shellQuote(respPath.toString())
+                val command = if (DesktopPlatform.os == DesktopPlatform.Os.WINDOWS) {
+                    "\"$executable\" < \"$reqPath\" > \"$respPath\""
+                } else {
+                    "${DesktopPlatform.linuxHostEnvPrefix()}$qExec < $qReq > $qResp"
+                }
                 system(command)
 
                 if (cancelled) return@withContext Result.Failure("cancelled", "Clearance was cancelled.")
@@ -114,15 +121,25 @@ object NativeClearanceHelper {
             if (FileSystem.SYSTEM.exists(inOwd.toPath())) return inOwd
         }
 
-        val candidates = listOf(
-            "${DesktopPlatform.configDir}/clearance-helper/$BINARY_NAME",
-            "${DesktopPlatform.cacheDir}/clearance-helper/$BINARY_NAME",
-            "./$BINARY_NAME",
-            "./native/clearance-helper/target/release/$BINARY_NAME",
-            "../native/clearance-helper/target/release/$BINARY_NAME",
-            "/usr/local/bin/$BINARY_NAME",
-            "/usr/bin/$BINARY_NAME",
-        )
+        val selfSibling = if (DesktopPlatform.os == DesktopPlatform.Os.LINUX) {
+            runCatching {
+                FileSystem.SYSTEM.canonicalize("/proc/self/exe".toPath()).parent?.let { "$it/$BINARY_NAME" }
+            }.getOrNull()
+        } else {
+            null
+        }
+
+        val candidates = buildList {
+            if (selfSibling != null) add(selfSibling)
+            add("${DesktopPlatform.configDir}/clearance-helper/$BINARY_NAME")
+            add("${DesktopPlatform.cacheDir}/clearance-helper/$BINARY_NAME")
+            add("./$BINARY_NAME")
+            add("./native/clearance-helper/target/release/$BINARY_NAME")
+            add("../native/clearance-helper/target/release/$BINARY_NAME")
+            add("/usr/lib/dawngasm/$BINARY_NAME")
+            add("/usr/local/bin/$BINARY_NAME")
+            add("/usr/bin/$BINARY_NAME")
+        }
         for (candidate in candidates) {
             if (FileSystem.SYSTEM.exists(candidate.toPath())) return candidate
         }

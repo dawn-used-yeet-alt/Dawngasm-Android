@@ -104,7 +104,7 @@ class NativeAudioPlayer(
         try {
             val platform = MediaPlatform.desktop {
                 linuxBusName = "org.mpris.MediaPlayer2.dawngasm"
-                linuxDesktopEntry = "dev.dawngasm"
+                linuxDesktopEntry = "dev.dawngasm.app"
             }
             session = KMediaNotification.create(
                 platform = platform,

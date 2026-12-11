@@ -127,6 +127,7 @@ fun UpdateDialogOverlay(
                             stiffness = 700f,
                         ),
                     )
+                    .inverseDesktopScroll(LocalInverseDesktopScroll.current)
                     .testTag("update_dialog"),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,

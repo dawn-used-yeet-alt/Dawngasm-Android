@@ -152,6 +152,12 @@ class AppPreferences(private val settings: Settings) {
         settings.putBoolean(KEY_MEDIA_SESSION_SERVICE, enabled)
     }
 
+    fun inverseDesktopScroll(): Boolean = settings.getBoolean(KEY_INVERSE_DESKTOP_SCROLL, false)
+
+    fun saveInverseDesktopScroll(enabled: Boolean) {
+        settings.putBoolean(KEY_INVERSE_DESKTOP_SCROLL, enabled)
+    }
+
     fun theme(): AppTheme = AppTheme.fromId(settings.getStringOrNull(KEY_THEME))
 
     fun saveTheme(theme: AppTheme) {
@@ -214,6 +220,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_HISTORY = "history_tracks"
         const val KEY_DOWNLOADS = "downloaded_tracks"
         const val KEY_MEDIA_SESSION_SERVICE = "media_session_service"
+        const val KEY_INVERSE_DESKTOP_SCROLL = "inverse_desktop_scroll"
         const val KEY_THEME = "app_theme"
         const val KEY_WINDOW_X = "window_x"
         const val KEY_WINDOW_Y = "window_y"
