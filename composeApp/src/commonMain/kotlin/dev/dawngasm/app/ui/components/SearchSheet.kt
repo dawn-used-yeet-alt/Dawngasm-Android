@@ -282,6 +282,7 @@ fun SearchSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .inverseDesktopScroll(!desktopOverlay && LocalInverseDesktopScroll.current)
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(top = 16.dp, bottom = 20.dp),

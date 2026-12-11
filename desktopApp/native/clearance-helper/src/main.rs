@@ -165,6 +165,14 @@ fn fail(code: &str, message: &str) {
 }
 
 fn capture(request: &Request) -> Result<(String, String), (String, String)> {
+    #[cfg(target_os = "linux")]
+    {
+        // Prevent WebKitGTK Wayland protocol / blank-window crashes on NVIDIA & Mesa drivers.
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+    }
+
     let mut event_loop = EventLoop::new();
     let title = request.title.as_deref().unwrap_or(DEFAULT_WINDOW_TITLE);
     let window = WindowBuilder::new()

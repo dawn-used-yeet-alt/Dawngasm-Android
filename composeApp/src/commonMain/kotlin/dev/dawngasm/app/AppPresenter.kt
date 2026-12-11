@@ -206,6 +206,7 @@ class AppPresenter(
             hotaudioConnected = hasHotaudioClearance,
             audiochanConnected = hasAudiochanClearance,
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
+            inverseDesktopScroll = prefs.inverseDesktopScroll(),
             theme = prefs.theme(),
             syncStatus = SyncStatus(config = prefs.syncConfig()),
             updater = UpdaterState(autoCheckEnabled = prefs.autoUpdateCheckEnabled()),
@@ -719,6 +720,11 @@ class AppPresenter(
     override fun toggleMediaSessionService(enabled: Boolean) {
         prefs.saveMediaSessionServiceEnabled(enabled)
         _uiState.update { it.copy(mediaSessionServiceEnabled = enabled) }
+    }
+
+    override fun toggleInverseDesktopScroll(enabled: Boolean) {
+        prefs.saveInverseDesktopScroll(enabled)
+        _uiState.update { it.copy(inverseDesktopScroll = enabled) }
     }
 
     override fun setTheme(theme: AppTheme) {

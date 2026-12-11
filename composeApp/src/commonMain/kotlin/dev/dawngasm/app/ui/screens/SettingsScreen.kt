@@ -149,11 +149,13 @@ fun SettingsScreen(
     hotaudioConnected: Boolean,
     audiochanConnected: Boolean,
     mediaSessionServiceEnabled: Boolean = true,
+    inverseDesktopScroll: Boolean = false,
     autoUpdateCheckEnabled: Boolean = true,
     isCheckingUpdates: Boolean = false,
     theme: AppTheme = AppTheme.DEFAULT,
     syncStatus: SyncStatus = SyncStatus(),
     onToggleMediaSessionService: (Boolean) -> Unit = {},
+    onToggleInverseDesktopScroll: (Boolean) -> Unit = {},
     onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
@@ -175,6 +177,7 @@ fun SettingsScreen(
     platform: SettingsPlatformActions,
     appVersion: String,
     modifier: Modifier = Modifier,
+    isDesktop: Boolean = false,
     wideLayout: Boolean = false,
     showTitle: Boolean = true,
     bottomInset: Dp = 0.dp,
@@ -225,6 +228,9 @@ fun SettingsScreen(
                 onThemeChange = onThemeChange,
                 mediaSessionEnabled = mediaSessionServiceEnabled,
                 onToggleMediaSession = onToggleMediaSessionService,
+                isDesktop = isDesktop,
+                inverseDesktopScroll = inverseDesktopScroll,
+                onToggleInverseDesktopScroll = onToggleInverseDesktopScroll,
                 wideLayout = wideLayout,
             )
         },
@@ -360,6 +366,9 @@ private fun AppearanceAndPlaybackSection(
     onThemeChange: (AppTheme) -> Unit,
     mediaSessionEnabled: Boolean,
     onToggleMediaSession: (Boolean) -> Unit,
+    isDesktop: Boolean,
+    inverseDesktopScroll: Boolean,
+    onToggleInverseDesktopScroll: (Boolean) -> Unit,
     wideLayout: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -475,6 +484,40 @@ private fun AppearanceAndPlaybackSection(
                     onCheckedChange = onToggleMediaSession,
                     modifier = Modifier.testTag("media_session_service_switch"),
                 )
+            }
+
+            if (isDesktop) {
+                SectionHairline()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Invert scroll direction",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (inverseDesktopScroll) {
+                                "Enabled · Reversed mouse & trackpad scroll"
+                            } else {
+                                "Disabled · Standard scroll direction"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Switch(
+                        checked = inverseDesktopScroll,
+                        onCheckedChange = onToggleInverseDesktopScroll,
+                        modifier = Modifier.testTag("inverse_desktop_scroll_switch"),
+                    )
+                }
             }
         }
     }

@@ -2,11 +2,11 @@ plugins {
     kotlin("multiplatform") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("org.jetbrains.compose") version "1.13.0-beta01"
-    id("dev.brahmkshatriya.compose") version "1.13.0-beta01"
+    id("org.jetbrains.compose") version "1.13.0"
+    id("dev.brahmkshatriya.compose") version "1.13.0"
 }
 
-val composeNativeVersion = "1.13.0-beta01"
+val composeNativeVersion = "1.13.0"
 val ktorVersion = "3.1.3"
 
 kotlin {
@@ -59,7 +59,7 @@ kotlin {
 
             dependencies {
                 implementation("dev.brahmkshatriya.compose.desktop:desktop-native:$composeNativeVersion")
-                implementation("dev.brahmkshatriya.kmplayer:kmplayer:0.2.1")
+                implementation("dev.brahmkshatriya.kmplayer:kmplayer:0.2.7")
                 implementation("dev.brahmkshatriya.kmedianotification:lib:0.1.1")
                 implementation("io.ktor:ktor-network:$ktorVersion")
             }

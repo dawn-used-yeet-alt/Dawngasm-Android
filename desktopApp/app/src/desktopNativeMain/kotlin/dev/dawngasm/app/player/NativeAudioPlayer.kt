@@ -1,5 +1,6 @@
 package dev.dawngasm.app.player
 
+import dev.brahmkshatriya.kmplayer.KMMediaStatus
 import dev.brahmkshatriya.kmplayer.KMPlayer
 import dev.brahmkshatriya.kmplayer.KMPlayerConfig
 import dev.brahmkshatriya.kmplayer.KMPlayerEvent
@@ -18,12 +19,16 @@ import dev.dawngasm.app.data.PlaybackQueue
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.Track
 import dev.dawngasm.app.util.PlatformLog
+import dev.dawngasm.app.util.currentTimeMillis
+import kotlin.concurrent.Volatile
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +46,34 @@ class NativeAudioPlayer(
     private var player: KMPlayer? = null
     private var session: MediaSession? = null
     private var playJob: Job? = null
+    private var seekJob: Job? = null
+
+    @Volatile
+    private var playbackGeneration: Long = 0L
+
+    @Volatile
+    private var isMediaLoading: Boolean = false
+
+    @Volatile
+    private var isMediaReady: Boolean = false
+
+    @Volatile
+    private var activeMediaUri: String? = null
+
+    @Volatile
+    private var pendingSeekMs: Long? = null
+
+    @Volatile
+    private var pendingSeekAtMs: Long = 0L
+
+    @Volatile
+    private var lastNotificationPublishMs: Long = 0L
+
+    @Volatile
+    private var lastNotificationPlaying: Boolean? = null
+
+    @Volatile
+    private var lastNotificationTrackId: String? = null
 
     init {
         initPlayer()
@@ -52,26 +85,73 @@ class NativeAudioPlayer(
             when (val res = KMPlayer.create(KMPlayerConfig(requireHls = false, audioOnly = true))) {
                 is KMResult.Success -> {
                     player = res.value
+                    val caps = res.value.capabilities
+                    PlatformLog.i(
+                        "NativeAudioPlayer",
+                        "KMPlayer ready backend=${caps.backend} audio=${caps.audio} seeking=${caps.seeking}",
+                    )
                     scope.launch {
                         res.value.state.collect { kmState ->
+                            // Ignore stale state updates from a previous track while resolving/stopping.
+                            if (isMediaLoading) return@collect
+                            val expectedUri = activeMediaUri
+                            if (expectedUri != null && kmState.uri != null && kmState.uri != expectedUri) {
+                                return@collect
+                            }
+
+                            val readyNow = kmState.mediaStatus == KMMediaStatus.Ready
+                            if (readyNow && !isMediaReady) {
+                                isMediaReady = true
+                                val deferredSeek = pendingSeekMs
+                                if (deferredSeek != null) {
+                                    dispatchSeek(res.value, deferredSeek, playbackGeneration)
+                                }
+                            }
+
+                            val kmPosMs = kmState.position.inWholeMilliseconds.coerceAtLeast(0L)
+                            val now = currentTimeMillis()
+                            val activePending = pendingSeekMs
+                            val resolvedPositionMs = when {
+                                activePending != null -> {
+                                    val elapsed = now - pendingSeekAtMs
+                                    val caughtUp = !kmState.isBuffering && abs(kmPosMs - activePending) <= 1_500L
+                                    if (caughtUp || elapsed >= 2_500L) {
+                                        pendingSeekMs = null
+                                        kmPosMs
+                                    } else {
+                                        activePending
+                                    }
+                                }
+                                // GStreamer flushing seeks/buffering transiently report 0ms; keep current position.
+                                kmPosMs == 0L && kmState.isBuffering && _state.value.positionMs > 1_000L -> {
+                                    _state.value.positionMs
+                                }
+                                else -> kmPosMs
+                            }
+
                             _state.update { current ->
                                 current.copy(
                                     isPlaying = kmState.isPlaying,
-                                    isLoading = kmState.isBuffering,
-                                    positionMs = kmState.position.inWholeMilliseconds,
+                                    isLoading = kmState.isBuffering || !readyNow,
+                                    positionMs = resolvedPositionMs,
                                     durationMs = kmState.duration?.inWholeMilliseconds ?: current.durationMs,
                                     error = kmState.error?.message ?: current.error,
                                 )
                             }
-                            updateNotification()
+                            maybeUpdateNotification()
                         }
                     }
                     scope.launch {
                         runCatching {
                             res.value.events.collect { event ->
                                 when (event) {
-                                    is KMPlayerEvent.MediaEnded -> nextTrack()
+                                    is KMPlayerEvent.MediaEnded -> {
+                                        if (!isMediaLoading && isMediaReady) {
+                                            nextTrack()
+                                        }
+                                    }
                                     is KMPlayerEvent.PlaybackError -> {
+                                        if (isMediaLoading) return@collect
                                         PlatformLog.e("NativeAudioPlayer", "Playback error: ${event.error.message}")
                                         val currentId = _state.value.currentTrack?.id
                                         if (currentId != null) {
@@ -95,6 +175,7 @@ class NativeAudioPlayer(
                     PlatformLog.w("NativeAudioPlayer", "KMPlayer init failed: ${res.error.message}")
                 }
             }
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "KMPlayer init exception: ${e.message}")
         }
@@ -104,7 +185,7 @@ class NativeAudioPlayer(
         try {
             val platform = MediaPlatform.desktop {
                 linuxBusName = "org.mpris.MediaPlayer2.dawngasm"
-                linuxDesktopEntry = "dev.dawngasm"
+                linuxDesktopEntry = "dev.dawngasm.app"
             }
             session = KMediaNotification.create(
                 platform = platform,
@@ -120,9 +201,26 @@ class NativeAudioPlayer(
                 onSeekTo { req -> seekTo(req.position.inWholeMilliseconds) }
                 onStop { stop() }
             }
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "KMediaNotification init exception: ${e.message}")
         }
+    }
+
+    private fun maybeUpdateNotification(force: Boolean = false) {
+        val currentTrack = _state.value.currentTrack ?: return
+        val isPlaying = _state.value.isPlaying
+        val now = currentTimeMillis()
+        val stateChanged = force ||
+            lastNotificationPlaying != isPlaying ||
+            lastNotificationTrackId != currentTrack.id
+        if (!stateChanged && now - lastNotificationPublishMs < 1_000L) {
+            return
+        }
+        lastNotificationPublishMs = now
+        lastNotificationPlaying = isPlaying
+        lastNotificationTrackId = currentTrack.id
+        updateNotification()
     }
 
     private fun updateNotification() {
@@ -148,6 +246,7 @@ class NativeAudioPlayer(
                     },
                 )
             )
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "updateNotification exception: ${e.message}")
         }
@@ -162,7 +261,14 @@ class NativeAudioPlayer(
             HotaudioStreamer.cancel(previous.id)
         }
 
+        val generation = ++playbackGeneration
+        isMediaLoading = true
+        isMediaReady = false
+        activeMediaUri = null
+        pendingSeekMs = null
         playJob?.cancel()
+        seekJob?.cancel()
+
         _state.update {
             it.copy(
                 currentTrack = track,
@@ -173,14 +279,22 @@ class NativeAudioPlayer(
                 error = null,
             )
         }
+        maybeUpdateNotification(force = true)
 
         playJob = scope.launch {
             try {
+                // Immediately silence the previous track so skipping feels instant and
+                // stale MediaEnded/progress events cannot race with the new track.
+                player?.let { runCatching { it.stop() } }
+
                 PlatformLog.i("NativeAudioPlayer", "Resolving track ${track.id}")
                 val resolved = resolver.resolve(track)
+                if (generation != playbackGeneration) return@launch
+
                 val p = player
                 if (p == null) {
                     PlatformLog.w("NativeAudioPlayer", "No player backend available")
+                    isMediaLoading = false
                     _state.update { it.copy(isLoading = false, isPlaying = true) }
                     return@launch
                 }
@@ -198,12 +312,20 @@ class NativeAudioPlayer(
                     }
                     else -> resolved.url
                 }
+                if (generation != playbackGeneration) return@launch
 
+                activeMediaUri = mediaUri
                 PlatformLog.i("NativeAudioPlayer", "Loading media uri=$mediaUri for track ${track.id}")
                 p.load(mediaUri, playWhenReady = true)
+                if (generation == playbackGeneration) {
+                    isMediaLoading = false
+                }
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (e: Throwable) {
+                PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
+        } catch (e: Throwable) {
+                if (generation != playbackGeneration) return@launch
+                isMediaLoading = false
                 PlatformLog.e("NativeAudioPlayer", "Playback failed for track ${track.id}", e)
                 (resolver as? CommonAudioResolver)?.evictCache(track.id)
                 _state.update {
@@ -250,30 +372,67 @@ class NativeAudioPlayer(
         }
     }
 
-    override fun seekTo(positionMs: Long) {
-        val p = player
-        if (p != null) {
-            scope.launch { p.seekTo(positionMs.milliseconds) }
+    private fun dispatchSeek(p: KMPlayer, targetMs: Long, generation: Long) {
+        seekJob?.cancel()
+        seekJob = scope.launch {
+            if (generation != playbackGeneration) return@launch
+            PlatformLog.d("NativeAudioPlayer", "Dispatching seek to ${targetMs}ms")
+            val result = p.seekTo(targetMs.milliseconds)
+            if (result is KMResult.Failure && generation == playbackGeneration && pendingSeekMs == targetMs) {
+                PlatformLog.w("NativeAudioPlayer", "Seek to ${targetMs}ms failed (${result.error.message}); retrying")
+                // GStreamer may still be transitioning states right after load; retry once.
+                delay(150L)
+                if (generation == playbackGeneration && pendingSeekMs == targetMs) {
+                    val retry = p.seekTo(targetMs.milliseconds)
+                    if (retry is KMResult.Failure) {
+                        PlatformLog.w("NativeAudioPlayer", "Seek retry to ${targetMs}ms failed: ${retry.error.message}")
+                    }
+                }
+            }
         }
-        _state.update { it.copy(positionMs = positionMs) }
+    }
+
+    override fun seekTo(positionMs: Long) {
+        val targetMs = positionMs.coerceAtLeast(0L)
+        pendingSeekMs = targetMs
+        pendingSeekAtMs = currentTimeMillis()
+        _state.update { it.copy(positionMs = targetMs) }
+        maybeUpdateNotification(force = true)
+
+        val p = player ?: return
+        if (isMediaReady && !isMediaLoading) {
+            dispatchSeek(p, targetMs, playbackGeneration)
+        } else {
+            PlatformLog.d("NativeAudioPlayer", "Deferring seek to ${targetMs}ms until media is ready")
+        }
+        // Otherwise initPlayer's Ready listener will dispatch pendingSeekMs once prerolled.
     }
 
     override fun nextTrack() {
         val next = queue.getNextTrack() ?: return
+        PlatformLog.i("NativeAudioPlayer", "Skipping to next track=${next.id} (${next.title})")
         play(next, queue.tracks)
     }
 
     override fun previousTrack() {
         val (prev, seekOnly) = queue.getPreviousTrack(_state.value.positionMs)
         if (seekOnly || prev == null) {
+            PlatformLog.i("NativeAudioPlayer", "Previous track: restarting current track")
             seekTo(0L)
         } else {
+            PlatformLog.i("NativeAudioPlayer", "Skipping to previous track=${prev.id} (${prev.title})")
             play(prev, queue.tracks)
         }
     }
 
     override fun stop() {
+        playbackGeneration++
+        isMediaLoading = false
+        isMediaReady = false
+        activeMediaUri = null
+        pendingSeekMs = null
         playJob?.cancel()
+        seekJob?.cancel()
         val p = player
         if (p != null) {
             scope.launch { p.stop() }
