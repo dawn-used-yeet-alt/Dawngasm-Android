@@ -30,6 +30,7 @@ import dev.dawngasm.app.data.Network
 import dev.dawngasm.app.platform.NativeSettingsPlatformActions
 import dev.dawngasm.app.player.NativeAudioPlayer
 import dev.dawngasm.app.ui.theme.DawngasmTheme
+import dev.dawngasm.app.util.PlatformLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -56,6 +57,20 @@ fun main(args: Array<String>) {
     }
 
     DesktopPlatform.ensureDirectories()
+    PlatformLog.i(
+        "Startup",
+        "Dawngasm ${DesktopInfo.VERSION} (${DesktopInfo.osName}/${DesktopInfo.archName})",
+    )
+    if (DesktopPlatform.os == DesktopPlatform.Os.LINUX) {
+        val session = DesktopPlatform.env("XDG_SESSION_TYPE") ?: "unknown"
+        val wayland = DesktopPlatform.env("WAYLAND_DISPLAY") ?: "unset"
+        val x11 = DesktopPlatform.env("DISPLAY") ?: "unset"
+        PlatformLog.i("Startup", "Linux session=$session wayland=$wayland display=$x11")
+    }
+    PlatformLog.i(
+        "Startup",
+        "Paths config=${DesktopPlatform.configDir} cache=${DesktopPlatform.cacheDir} downloads=${DesktopPlatform.downloadDir}",
+    )
     val settings = NativeSettings()
     val prefs = AppPreferences(settings)
     val resolver = AudioResolver(prefs)
@@ -86,6 +101,11 @@ fun main(args: Array<String>) {
             WindowPlacement.Floating
         }
         val windowState = rememberWindowState(size = initialSize, placement = initialPlacement)
+        PlatformLog.i(
+            "Startup",
+            "Opening window size=${initialSize.width.value.roundToInt()}x${initialSize.height.value.roundToInt()} " +
+                "placement=$initialPlacement inverseScroll=${prefs.inverseDesktopScroll()}",
+        )
 
         fun persistWindowState() {
             val width = windowState.size.width
@@ -109,6 +129,7 @@ fun main(args: Array<String>) {
 
         Window(
             onCloseRequest = {
+                PlatformLog.i("Startup", "Window close requested; saving state and shutting down")
                 persistWindowState()
                 runBlocking {
                     withTimeoutOrNull(1_500L) {
@@ -176,6 +197,20 @@ private fun runSelfTest(skipAudio: Boolean = false) {
     println("os=${DesktopInfo.osName} arch=${DesktopInfo.archName}")
 
     DesktopPlatform.ensureDirectories()
+    PlatformLog.i(
+        "Startup",
+        "Dawngasm ${DesktopInfo.VERSION} (${DesktopInfo.osName}/${DesktopInfo.archName})",
+    )
+    if (DesktopPlatform.os == DesktopPlatform.Os.LINUX) {
+        val session = DesktopPlatform.env("XDG_SESSION_TYPE") ?: "unknown"
+        val wayland = DesktopPlatform.env("WAYLAND_DISPLAY") ?: "unset"
+        val x11 = DesktopPlatform.env("DISPLAY") ?: "unset"
+        PlatformLog.i("Startup", "Linux session=$session wayland=$wayland display=$x11")
+    }
+    PlatformLog.i(
+        "Startup",
+        "Paths config=${DesktopPlatform.configDir} cache=${DesktopPlatform.cacheDir} downloads=${DesktopPlatform.downloadDir}",
+    )
     val settings = NativeSettings()
     val prefs = AppPreferences(settings)
     println("native storage: initialized (${DesktopPlatform.configDir})")

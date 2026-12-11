@@ -85,6 +85,11 @@ class NativeAudioPlayer(
             when (val res = KMPlayer.create(KMPlayerConfig(requireHls = false, audioOnly = true))) {
                 is KMResult.Success -> {
                     player = res.value
+                    val caps = res.value.capabilities
+                    PlatformLog.i(
+                        "NativeAudioPlayer",
+                        "KMPlayer ready backend=${caps.backend} audio=${caps.audio} seeking=${caps.seeking}",
+                    )
                     scope.launch {
                         res.value.state.collect { kmState ->
                             // Ignore stale state updates from a previous track while resolving/stopping.
@@ -170,6 +175,7 @@ class NativeAudioPlayer(
                     PlatformLog.w("NativeAudioPlayer", "KMPlayer init failed: ${res.error.message}")
                 }
             }
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "KMPlayer init exception: ${e.message}")
         }
@@ -195,6 +201,7 @@ class NativeAudioPlayer(
                 onSeekTo { req -> seekTo(req.position.inWholeMilliseconds) }
                 onStop { stop() }
             }
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "KMediaNotification init exception: ${e.message}")
         }
@@ -239,6 +246,7 @@ class NativeAudioPlayer(
                     },
                 )
             )
+            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "updateNotification exception: ${e.message}")
         }
@@ -314,7 +322,8 @@ class NativeAudioPlayer(
                 }
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (e: Throwable) {
+                PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
+        } catch (e: Throwable) {
                 if (generation != playbackGeneration) return@launch
                 isMediaLoading = false
                 PlatformLog.e("NativeAudioPlayer", "Playback failed for track ${track.id}", e)
@@ -367,12 +376,17 @@ class NativeAudioPlayer(
         seekJob?.cancel()
         seekJob = scope.launch {
             if (generation != playbackGeneration) return@launch
+            PlatformLog.d("NativeAudioPlayer", "Dispatching seek to ${targetMs}ms")
             val result = p.seekTo(targetMs.milliseconds)
             if (result is KMResult.Failure && generation == playbackGeneration && pendingSeekMs == targetMs) {
+                PlatformLog.w("NativeAudioPlayer", "Seek to ${targetMs}ms failed (${result.error.message}); retrying")
                 // GStreamer may still be transitioning states right after load; retry once.
                 delay(150L)
                 if (generation == playbackGeneration && pendingSeekMs == targetMs) {
-                    p.seekTo(targetMs.milliseconds)
+                    val retry = p.seekTo(targetMs.milliseconds)
+                    if (retry is KMResult.Failure) {
+                        PlatformLog.w("NativeAudioPlayer", "Seek retry to ${targetMs}ms failed: ${retry.error.message}")
+                    }
                 }
             }
         }
@@ -388,20 +402,25 @@ class NativeAudioPlayer(
         val p = player ?: return
         if (isMediaReady && !isMediaLoading) {
             dispatchSeek(p, targetMs, playbackGeneration)
+        } else {
+            PlatformLog.d("NativeAudioPlayer", "Deferring seek to ${targetMs}ms until media is ready")
         }
         // Otherwise initPlayer's Ready listener will dispatch pendingSeekMs once prerolled.
     }
 
     override fun nextTrack() {
         val next = queue.getNextTrack() ?: return
+        PlatformLog.i("NativeAudioPlayer", "Skipping to next track=${next.id} (${next.title})")
         play(next, queue.tracks)
     }
 
     override fun previousTrack() {
         val (prev, seekOnly) = queue.getPreviousTrack(_state.value.positionMs)
         if (seekOnly || prev == null) {
+            PlatformLog.i("NativeAudioPlayer", "Previous track: restarting current track")
             seekTo(0L)
         } else {
+            PlatformLog.i("NativeAudioPlayer", "Skipping to previous track=${prev.id} (${prev.title})")
             play(prev, queue.tracks)
         }
     }
