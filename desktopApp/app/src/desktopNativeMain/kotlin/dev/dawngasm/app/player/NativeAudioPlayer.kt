@@ -1,5 +1,6 @@
 package dev.dawngasm.app.player
 
+import dev.brahmkshatriya.kmplayer.KMMediaSource
 import dev.brahmkshatriya.kmplayer.KMMediaStatus
 import dev.brahmkshatriya.kmplayer.KMPlayer
 import dev.brahmkshatriya.kmplayer.KMPlayerConfig
@@ -15,6 +16,7 @@ import dev.brahmkshatriya.kmedianotification.desktop
 import dev.dawngasm.app.data.AudioUrlResolver
 import dev.dawngasm.app.data.CommonAudioResolver
 import dev.dawngasm.app.data.HotaudioStreamer
+import dev.dawngasm.app.data.Network
 import dev.dawngasm.app.data.PlaybackQueue
 import dev.dawngasm.app.model.AudioHost
 import dev.dawngasm.app.model.Track
@@ -299,31 +301,45 @@ class NativeAudioPlayer(
                     return@launch
                 }
 
-                val mediaUri: String = when {
-                    !track.localUri.isNullOrBlank() -> track.localUri
+                val mediaSource: KMMediaSource = when {
+                    !track.localUri.isNullOrBlank() -> KMMediaSource(uri = track.localUri)
                     resolved.url.startsWith("${HotaudioStreamer.SCHEME}:", ignoreCase = true) -> {
                         val trackId = HotaudioStreamer.trackIdFrom(resolved.url) ?: track.id
                         val spec = HotaudioStreamer.spec(trackId, track.pageUrl)
-                        val completedPath = HotaudioStreamer.awaitComplete(spec)
-                        "file://$completedPath"
+                        val streamState = HotaudioStreamer.awaitFirstBytes(spec)
+                        if (streamState.done && streamState.error == null) {
+                            KMMediaSource(uri = "file://${streamState.filePath}", mimeType = "audio/mp4")
+                        } else {
+                            KMMediaSource.raw(
+                                stream = HotaudioByteStream(streamState),
+                                mimeType = "audio/mp4",
+                                uri = "kmplayer-raw://hotaudio/$trackId",
+                            )
+                        }
                     }
-                    track.host == AudioHost.AUDIOCHAN || resolved.headers.any { it.key.equals("Cookie", ignoreCase = true) } -> {
-                        AudioStreamProxy.streamUrl(track.id, resolved)
+                    else -> {
+                        val headers = buildMediaHeaders(resolved.headers, includeBrowserUa = track.host == AudioHost.AUDIOCHAN)
+                        KMMediaSource(uri = resolved.url, headers = headers)
                     }
-                    else -> resolved.url
                 }
                 if (generation != playbackGeneration) return@launch
 
-                activeMediaUri = mediaUri
-                PlatformLog.i("NativeAudioPlayer", "Loading media uri=$mediaUri for track ${track.id}")
-                p.load(mediaUri, playWhenReady = true)
+                activeMediaUri = mediaSource.uri
+                PlatformLog.i(
+                    "NativeAudioPlayer",
+                    "Loading media uri=${mediaSource.uri} raw=${mediaSource.isRaw} " +
+                        "headers=${mediaSource.headers.size} for track ${track.id}",
+                )
+                val loadResult = p.load(mediaSource, playWhenReady = true)
+                if (loadResult is KMResult.Failure) {
+                    throw IllegalStateException(loadResult.error.message)
+                }
                 if (generation == playbackGeneration) {
                     isMediaLoading = false
                 }
             } catch (ce: CancellationException) {
                 throw ce
-                PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
-        } catch (e: Throwable) {
+            } catch (e: Throwable) {
                 if (generation != playbackGeneration) return@launch
                 isMediaLoading = false
                 PlatformLog.e("NativeAudioPlayer", "Playback failed for track ${track.id}", e)
@@ -444,10 +460,33 @@ class NativeAudioPlayer(
 
     override fun release() {
         stop()
-        AudioStreamProxy.stop()
         player?.close()
         player = null
         session?.close()
         session = null
+    }
+
+    private fun buildMediaHeaders(
+        rawHeaders: Map<String, String>,
+        includeBrowserUa: Boolean,
+    ): Map<String, String> {
+        val sanitized = linkedMapOf<String, String>()
+        var hasUserAgent = false
+        rawHeaders.forEach { (key, value) ->
+            val trimmedKey = key.trim()
+            if (trimmedKey.isBlank()) return@forEach
+            if (trimmedKey.any { it == ':' || it == '\r' || it == '\n' || it == '\u0000' || it.code <= 0x20 || it.code >= 0x7f }) {
+                return@forEach
+            }
+            if (value.any { it == '\r' || it == '\n' || it == '\u0000' }) return@forEach
+            if (trimmedKey.equals("User-Agent", ignoreCase = true)) {
+                hasUserAgent = true
+            }
+            sanitized[trimmedKey] = value
+        }
+        if ((includeBrowserUa || sanitized.isNotEmpty()) && !hasUserAgent) {
+            sanitized["User-Agent"] = Network.BROWSER_USER_AGENT
+        }
+        return sanitized
     }
 }
