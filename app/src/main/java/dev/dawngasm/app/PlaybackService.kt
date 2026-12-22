@@ -67,10 +67,11 @@ class PlaybackService : MediaSessionService() {
     private val headerFactory by lazy { HeaderDataSourceFactory(this, Network.client) }
     private val resolver by lazy { AudioResolver.shared(this) }
     private val downloader by lazy { AndroidTrackDownloader(this) }
-    private val prefs by lazy { AppPreferences(this) }
+    private val prefs by lazy { (application as? DawngasmApplication)?.prefs ?: AppPreferences(this) }
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         HotaudioLog.i("PlaybackService.onCreate")
 
         ensureNotificationChannel()
@@ -165,6 +166,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         HotaudioLog.i("PlaybackService.onDestroy")
         serviceScope.cancel()
         decodeCommandJob?.cancel()
@@ -398,6 +400,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        @Volatile
+        var isRunning: Boolean = false
         const val CHANNEL_ID = "dawngasm_playback"
         const val COMMAND_PLAY_TRACK = "dev.dawngasm.app.COMMAND_PLAY_TRACK"
         const val COMMAND_DISMISS = "dev.dawngasm.app.COMMAND_DISMISS"

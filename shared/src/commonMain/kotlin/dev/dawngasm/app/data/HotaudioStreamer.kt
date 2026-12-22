@@ -207,13 +207,33 @@ object HotaudioStreamer {
         PlatformFileOps.deleteFile(markerPathFor(spec))
 
         val state = HotaudioStreamState(spec)
+        // Evict oldest completed/failed stream states to prevent unbounded memory growth.
+        if (states.size >= 12) {
+            val iter = states.entries.iterator()
+            while (states.size >= 12 && iter.hasNext()) {
+                val entry = iter.next()
+                if (entry.value.done) {
+                    iter.remove()
+                    jobs.remove(entry.key)
+                    cancelledFlags.remove(entry.key)
+                }
+            }
+        }
         states[spec.trackId] = state
         cancelledFlags[spec.trackId] = false
         PlatformLog.i(
             "HotaudioStreamer",
             "starting stream track=${spec.trackId} page=${spec.pageUrl} file=${spec.filePath}",
         )
-        jobs[spec.trackId] = scope.launch { download(spec, state, prefs) }
+        val job = scope.launch {
+            try {
+                download(spec, state, prefs)
+            } finally {
+                jobs.remove(spec.trackId)
+                cancelledFlags.remove(spec.trackId)
+            }
+        }
+        jobs[spec.trackId] = job
         return state
     }
 
@@ -277,7 +297,6 @@ object HotaudioStreamer {
                 PlatformFileOps.deleteFile(markerPathFor(spec))
                 state.abortReason = null
 
-                var attemptCancelled = false
                 val poller = scope.launch {
                     var lastChangeAt = Clock.nowEpochMillis()
                     var wroteAnything = false
@@ -305,10 +324,9 @@ object HotaudioStreamer {
                                 "download stalled track=${spec.trackId} family=$family for ${idleMs}ms; aborting attempt",
                             )
                             state.abortReason = "stalled"
-                            attemptCancelled = true
                             break
                         }
-                        delay(POLL_MS)
+                        delay(if (wroteAnything) 150L else POLL_MS)
                     }
                 }
 
@@ -327,7 +345,7 @@ object HotaudioStreamer {
                         isCancelled = {
                             parentJob?.isActive == false ||
                                 cancelledFlags[spec.trackId] == true ||
-                                attemptCancelled
+                                state.abortReason != null
                         },
                     )
 
@@ -536,8 +554,12 @@ object HotaudioStreamer {
     fun cancel(trackId: String) {
         val state = states.remove(trackId)
         val job = jobs.remove(trackId)
-        cancelledFlags[trackId] = true
-        job?.cancel()
+        if (job != null) {
+            cancelledFlags[trackId] = true
+            job.cancel()
+        } else {
+            cancelledFlags.remove(trackId)
+        }
         if (state != null && !state.done) {
             state.error = ResolveException("hotaudio stream cancelled")
             state.done = true

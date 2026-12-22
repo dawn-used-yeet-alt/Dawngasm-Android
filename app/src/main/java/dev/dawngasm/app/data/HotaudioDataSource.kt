@@ -23,7 +23,8 @@ import kotlin.concurrent.withLock
  * for the downloader to append more instead of reporting end-of-input.
  */
 @OptIn(UnstableApi::class)
-class HotaudioDataSource(private val context: Context) : DataSource {
+class HotaudioDataSource(context: Context) : DataSource {
+    private val context: Context = context.applicationContext
     private var state: HotaudioStreamState? = null
     private var file: RandomAccessFile? = null
     private var cachedFile: File? = null
@@ -73,41 +74,47 @@ class HotaudioDataSource(private val context: Context) : DataSource {
             }
         }
 
-        // A retry can truncate the file while the next attempt starts.
-        var waitedMs = 0L
-        while (!currentStreamFile(stream).exists()) {
-            stream.error?.let { failure ->
-                if (position > 0L) {
-                    // Part of the track already played; end it cleanly instead of
-                    // surfacing a source error to the player.
-                    HotaudioLog.w(
-                        "datasource open after failure track=$trackId position=$position; " +
-                            "ending playback: ${failure.message}",
-                    )
-                    listeners.forEach { it.onTransferStart(this, dataSpec, false) }
-                    return C.LENGTH_UNSET.toLong()
+        try {
+            // A retry can truncate the file while the next attempt starts.
+            var waitedMs = 0L
+            while (!currentStreamFile(stream).exists()) {
+                stream.error?.let { failure ->
+                    if (position > 0L) {
+                        // Part of the track already played; end it cleanly instead of
+                        // surfacing a source error to the player.
+                        HotaudioLog.w(
+                            "datasource open after failure track=$trackId position=$position; " +
+                                "ending playback: ${failure.message}",
+                        )
+                        listeners.forEach { it.onTransferStart(this, dataSpec, false) }
+                        return C.LENGTH_UNSET.toLong()
+                    }
+                    throw IOException("hotaudio stream failed: ${failure.message}", failure)
                 }
-                throw IOException("hotaudio stream failed: ${failure.message}", failure)
+                if (stream.done) {
+                    throw IOException("hotaudio stream $trackId finished without a file")
+                }
+                if (waitedMs >= 120_000L) {
+                    throw IOException("timed out waiting for hotaudio file $trackId")
+                }
+                waitedMs += waitOrThrow(waitedMs, 200L)
             }
-            if (stream.done) {
-                throw IOException("hotaudio stream $trackId finished without a file")
-            }
-            if (waitedMs >= 120_000L) {
-                throw IOException("timed out waiting for hotaudio file $trackId")
-            }
-            waitedMs += waitOrThrow(waitedMs, 200L)
+
+            file = RandomAccessFile(currentStreamFile(stream), "r")
+            openedGeneration = stream.generation
+
+            HotaudioLog.i(
+                "datasource open track=$trackId position=$position bytes=${stream.bytesWritten} " +
+                    "done=${stream.done} family=${stream.family} generation=${stream.generation} " +
+                    "error=${stream.error?.message}",
+            )
+            listeners.forEach { it.onTransferStart(this, dataSpec, false) }
+            return C.LENGTH_UNSET.toLong()
+        } catch (t: Throwable) {
+            stream.wakeCallback = null
+            state = null
+            throw t
         }
-
-        file = RandomAccessFile(currentStreamFile(stream), "r")
-        openedGeneration = stream.generation
-
-        HotaudioLog.i(
-            "datasource open track=$trackId position=$position bytes=${stream.bytesWritten} " +
-                "done=${stream.done} family=${stream.family} generation=${stream.generation} " +
-                "error=${stream.error?.message}",
-        )
-        listeners.forEach { it.onTransferStart(this, dataSpec, false) }
-        return C.LENGTH_UNSET.toLong()
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {

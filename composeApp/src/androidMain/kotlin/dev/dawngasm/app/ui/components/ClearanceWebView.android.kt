@@ -71,6 +71,17 @@ actual fun ClearanceWebView(
         }
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.let { view ->
+                view.stopLoading()
+                view.removeJavascriptInterface("AudiochanBridge")
+                view.destroy()
+            }
+            webViewRef = null
+        }
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { ctx ->

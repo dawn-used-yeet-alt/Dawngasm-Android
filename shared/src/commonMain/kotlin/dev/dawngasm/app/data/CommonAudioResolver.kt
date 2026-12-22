@@ -81,6 +81,12 @@ open class CommonAudioResolver(
                             iter.remove()
                         }
                     }
+                    // If still full with fresh entries, evict oldest (insertion order).
+                    val evictIter = cache.entries.iterator()
+                    while (cache.size >= 64 && evictIter.hasNext()) {
+                        evictIter.next()
+                        evictIter.remove()
+                    }
                 }
                 cache[track.id] = CacheEntry(resolved, now)
             }
@@ -378,22 +384,19 @@ open class CommonAudioResolver(
             return response.status.value to response.bodyAsText()
         }
 
+        private val AUDIOCHAN_UA_REGEX = Regex("\"userAgent\"\\s*:\\s*\"([^\"]+)\"")
+
         @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
         fun extractAudiochanUserAgent(cookie: String?): String? {
-            if (cookie.isNullOrBlank()) return null
-            val token = cookie.split(';').map { it.trim() }
-                .firstOrNull { it.startsWith("__Secure-ac.session_data=") }
-                ?.substringAfter('=')
-                ?.substringBefore(';')
-                ?.substringBefore('.')
-                ?.trim() ?: return null
+            val rawValue = CookieUtils.extractCookieValue(cookie, "__Secure-ac.session_data") ?: return null
+            val token = rawValue.substringBefore('.').trim()
+            if (token.isEmpty()) return null
             val pad = (4 - (token.length % 4)) % 4
-            val padded = token + "=".repeat(pad)
+            val padded = if (pad == 0) token else token + "=".repeat(pad)
             val decoded = runCatching {
                 kotlin.io.encoding.Base64.Default.decode(padded).decodeToString()
             }.getOrNull() ?: return null
-            val match = Regex("\"userAgent\"\\s*:\\s*\"([^\"]+)\"").find(decoded)
-            return match?.groupValues?.getOrNull(1)
+            return AUDIOCHAN_UA_REGEX.find(decoded)?.groupValues?.getOrNull(1)
         }
 
         private fun browserHeaders(referer: String): Map<String, String> = mapOf(

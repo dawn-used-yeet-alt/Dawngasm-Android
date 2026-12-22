@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestNotificationPermissionIfNeeded() {
-        val prefs = AppPreferences(this)
+        val prefs = (application as? DawngasmApplication)?.prefs ?: AppPreferences(this)
         if (!prefs.mediaSessionServiceEnabled()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(

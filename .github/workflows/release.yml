@@ -284,13 +284,16 @@ jobs:
           cmake -S "$SDL_SOURCE" -B "$RUNNER_TEMP/sdl3-build" \
             -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
-            -DCMAKE_C_FLAGS="-march=x86-64 -mtune=generic" \
-            -DCMAKE_CXX_FLAGS="-march=x86-64 -mtune=generic" \
+            -DCMAKE_C_FLAGS="-march=x86-64 -mtune=generic -Os" \
+            -DCMAKE_CXX_FLAGS="-march=x86-64 -mtune=generic -Os" \
             -DSDL_AVX=OFF -DSDL_AVX2=OFF -DSDL_AVX512F=OFF \
+            -DSDL_CAMERA=OFF -DSDL_HAPTIC=OFF -DSDL_JOYSTICK=OFF -DSDL_SENSOR=OFF \
+            -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF \
             -DSDL_REVISION=SDL-3.5.0-5d7167cbc98d1a47a940b4092b3505ebd2b95a95-5783dfb-compatible \
             -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF
           cmake --build "$RUNNER_TEMP/sdl3-build" --parallel 3
           sudo cmake --install "$RUNNER_TEMP/sdl3-build"
+          sudo strip --strip-unneeded /usr/lib/libSDL3.so.0* 2>/dev/null || true
           sudo ldconfig
 
       - name: Install appimagetool
@@ -338,7 +341,10 @@ jobs:
             cp -L "$sdl_lib" desktopApp/packaging/bundle/libSDL3.so.0
           fi
 
-          VERSION="2.3.0"
+          VERSION="${{ inputs.tag_name }}"
+          if [[ -z "$VERSION" && "${GITHUB_REF}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME}"; fi
+          VERSION="${VERSION#v}"
+          if [[ -z "$VERSION" ]]; then VERSION="2.3.0"; fi
           cp desktopApp/packaging/nfpm.yaml /tmp/nfpm.yaml
           sed -i "s/\${VERSION}/$VERSION/g" /tmp/nfpm.yaml
 

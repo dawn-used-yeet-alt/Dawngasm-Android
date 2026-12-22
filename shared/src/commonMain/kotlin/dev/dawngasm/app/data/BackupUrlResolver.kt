@@ -22,6 +22,7 @@ object BackupUrlResolver {
         """^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$""",
         RegexOption.IGNORE_CASE,
     )
+    private val gistIdRegex = Regex("""^[0-9a-fA-F]{16,64}$""")
     private val gistPageRegex = Regex(
         """^https://gist\.github\.com/(?:[^/]+/)?([0-9a-fA-F]+)(?:/raw(?:/.*)?)?$""",
         RegexOption.IGNORE_CASE,
@@ -33,7 +34,7 @@ object BackupUrlResolver {
 
     fun extractGistId(urlOrId: String): String? {
         val trimmed = urlOrId.trim()
-        if (trimmed.matches(Regex("""^[0-9a-fA-F]{16,64}$"""))) return trimmed
+        if (gistIdRegex.matches(trimmed)) return trimmed
         gistPageRegex.matchEntire(trimmed)?.let { return it.groupValues[1] }
         gistRawRegex.matchEntire(trimmed)?.let { return it.groupValues[2] }
         return null

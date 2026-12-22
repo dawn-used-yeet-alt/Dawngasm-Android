@@ -36,15 +36,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class NativeAudioPlayer(
     private val resolver: AudioUrlResolver,
+    initializeEagerly: Boolean = true,
 ) : AudioPlayer {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val queue = PlaybackQueue()
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
+    private val initMutex = Mutex()
+    @Volatile
+    private var backendsInitialized: Boolean = false
     private var player: KMPlayer? = null
     private var session: MediaSession? = null
     private var playJob: Job? = null
@@ -78,8 +84,26 @@ class NativeAudioPlayer(
     private var lastNotificationTrackId: String? = null
 
     init {
-        initPlayer()
-        initNotifications()
+        if (initializeEagerly) {
+            backendsInitialized = true
+            initPlayer()
+            initNotifications()
+        }
+    }
+
+    fun ensureInitializedAsync() {
+        if (backendsInitialized) return
+        scope.launch { ensureInitialized() }
+    }
+
+    private suspend fun ensureInitialized() {
+        if (backendsInitialized) return
+        initMutex.withLock {
+            if (backendsInitialized) return
+            initPlayer()
+            initNotifications()
+            backendsInitialized = true
+        }
     }
 
     private fun initPlayer() {
@@ -177,7 +201,6 @@ class NativeAudioPlayer(
                     PlatformLog.w("NativeAudioPlayer", "KMPlayer init failed: ${res.error.message}")
                 }
             }
-            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "KMPlayer init exception: ${e.message}")
         }
@@ -248,7 +271,6 @@ class NativeAudioPlayer(
                     },
                 )
             )
-            PlatformLog.i("NativeAudioPlayer", "MediaNotification created status=${session?.status?.value}")
         } catch (e: Throwable) {
             PlatformLog.w("NativeAudioPlayer", "updateNotification exception: ${e.message}")
         }
@@ -285,6 +307,8 @@ class NativeAudioPlayer(
 
         playJob = scope.launch {
             try {
+                ensureInitialized()
+                if (generation != playbackGeneration) return@launch
                 // Immediately silence the previous track so skipping feels instant and
                 // stale MediaEnded/progress events cannot race with the new track.
                 player?.let { runCatching { it.stop() } }

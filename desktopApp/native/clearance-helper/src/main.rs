@@ -239,7 +239,10 @@ fn capture(request: &Request) -> Result<(String, String), (String, String)> {
         wv
     };
 
-    clear_stale_cookies(&webview, &request.cookie_urls(), &request.required_cookie);
+    let cookie_urls = request.cookie_urls();
+    let cookie_hosts = compute_cookie_hosts(&cookie_urls);
+
+    clear_stale_cookies(&webview, &cookie_urls, &cookie_hosts, &request.required_cookie);
     let actual_user_agent = Arc::new(Mutex::new(None));
     capture_user_agent(&webview, Arc::clone(&actual_user_agent));
     webview.load_url(&request.url).map_err(|error| {
@@ -267,7 +270,7 @@ fn capture(request: &Request) -> Result<(String, String), (String, String)> {
                 if actual_user_agent.lock().map(|s| s.is_none()).unwrap_or(false) {
                     capture_user_agent(&webview, Arc::clone(&actual_user_agent));
                 }
-                if let Some(cookie) = clearance_from(&webview, request) {
+                if let Some(cookie) = clearance_from(&webview, &cookie_urls, &cookie_hosts, &request.required_cookie) {
                     captured = Some(cookie);
                     *control_flow = ControlFlow::Exit;
                 }
@@ -300,10 +303,10 @@ fn capture(request: &Request) -> Result<(String, String), (String, String)> {
     Ok((cookie, user_agent))
 }
 
-fn cookie_hosts(request: &Request) -> Vec<String> {
-    let mut hosts = Vec::new();
-    for raw in request.cookie_urls() {
-        if let Some(host) = host_of(&raw) {
+fn compute_cookie_hosts(cookie_urls: &[String]) -> Vec<String> {
+    let mut hosts = Vec::with_capacity(cookie_urls.len());
+    for raw in cookie_urls {
+        if let Some(host) = host_of(raw) {
             if !hosts.contains(&host) {
                 hosts.push(host);
             }
@@ -325,24 +328,31 @@ fn cookie_belongs_to(domain: Option<&str>, hosts: &[String]) -> bool {
         None => true,
         Some(raw) => {
             let domain = raw.trim_start_matches('.').to_ascii_lowercase();
-            hosts
-                .iter()
-                .any(|host| domain == *host || domain.ends_with(&format!(".{host}")))
+            hosts.iter().any(|host| {
+                if domain == *host {
+                    true
+                } else if let Some(prefix) = domain.strip_suffix(host.as_str()) {
+                    prefix.ends_with('.')
+                } else {
+                    false
+                }
+            })
         }
     }
 }
 
-fn clear_stale_cookies(webview: &WebView, cookie_urls: &[String], required_cookie: &str) {
-    let hosts: Vec<String> = cookie_urls
-        .iter()
-        .filter_map(|url| host_of(url))
-        .collect();
+fn clear_stale_cookies(
+    webview: &WebView,
+    cookie_urls: &[String],
+    hosts: &[String],
+    required_cookie: &str,
+) {
     for url in cookie_urls {
         let Ok(cookies) = webview.cookies_for_url(url) else {
             continue;
         };
         for cookie in &cookies {
-            if cookie_belongs_to(cookie.domain(), &hosts) && cookie.name() == required_cookie {
+            if cookie_belongs_to(cookie.domain(), hosts) && cookie.name() == required_cookie {
                 let _ = webview.delete_cookie(cookie);
             }
         }
@@ -362,27 +372,33 @@ fn capture_user_agent(webview: &WebView, sink: Arc<Mutex<Option<String>>>) {
     });
 }
 
-fn clearance_from(webview: &WebView, request: &Request) -> Option<String> {
-    let hosts = cookie_hosts(request);
+fn clearance_from(
+    webview: &WebView,
+    cookie_urls: &[String],
+    hosts: &[String],
+    required_cookie: &str,
+) -> Option<String> {
     let mut merged: BTreeMap<String, String> = BTreeMap::new();
     let mut found_required = false;
 
-    for url in request.cookie_urls() {
-        let Ok(cookies) = webview.cookies_for_url(&url) else {
+    for url in cookie_urls {
+        let Ok(cookies) = webview.cookies_for_url(url) else {
             continue;
         };
         for cookie in &cookies {
-            if !cookie_belongs_to(cookie.domain(), &hosts) {
+            if !cookie_belongs_to(cookie.domain(), hosts) {
                 continue;
             }
-            let name = cookie.name().to_string();
+            let name = cookie.name();
             if name.is_empty() {
                 continue;
             }
-            if name == request.required_cookie {
+            if name == required_cookie {
                 found_required = true;
             }
-            merged.entry(name).or_insert_with(|| cookie.value().to_string());
+            merged
+                .entry(name.to_string())
+                .or_insert_with(|| cookie.value().to_string());
         }
     }
 

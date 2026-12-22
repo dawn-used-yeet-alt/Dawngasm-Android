@@ -24,14 +24,16 @@ internal actual fun platformDeflateCompress(input: ByteArray): ByteArray? {
     }
 }
 
+private val INFLATER_DUMMY_BYTE = byteArrayOf(0)
+
 internal actual fun platformDeflateDecompress(input: ByteArray, maxOutputBytes: Int): ByteArray? {
     if (input.isEmpty()) throw IllegalArgumentException("Empty DEFLATE stream")
     val inflater = Inflater(true)
     return try {
-        // JDK Inflater(nowrap = true) requires one dummy trailing byte per its javadoc.
-        val padded = ByteArray(input.size + 1)
-        input.copyInto(padded)
-        inflater.setInput(padded)
+        // JDK Inflater(nowrap = true) requires one dummy trailing byte per its javadoc;
+        // feed it lazily to avoid copying the entire input buffer.
+        inflater.setInput(input)
+        var fedDummyByte = false
         val out = ByteArrayOutputStream(minOf(maxOutputBytes, maxOf(64, input.size * 2)))
         val buf = ByteArray(8192)
         var total = 0
@@ -46,7 +48,13 @@ internal actual fun platformDeflateDecompress(input: ByteArray, maxOutputBytes: 
                 out.write(buf, 0, count)
             } else if (inflater.finished()) {
                 break
-            } else if (inflater.needsInput() || inflater.needsDictionary()) {
+            } else if (inflater.needsInput()) {
+                if (fedDummyByte) {
+                    throw IllegalArgumentException("Truncated or invalid DEFLATE stream")
+                }
+                fedDummyByte = true
+                inflater.setInput(INFLATER_DUMMY_BYTE)
+            } else if (inflater.needsDictionary()) {
                 throw IllegalArgumentException("Truncated or invalid DEFLATE stream")
             }
         }

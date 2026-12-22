@@ -83,22 +83,24 @@ object DesktopPlatform {
         return "$home/Music"
     }
 
-    val musicDir: String = env("DAWNGASM_MUSIC_DIR")
-        ?: when (os) {
-            Os.LINUX -> "${resolveLinuxMusicDir()}/Dawngasm"
-            Os.WINDOWS, Os.MACOS -> "$home/Music/Dawngasm"
-        }
+    val musicDir: String by lazy {
+        env("DAWNGASM_MUSIC_DIR")
+            ?: when (os) {
+                Os.LINUX -> "${resolveLinuxMusicDir()}/Dawngasm"
+                Os.WINDOWS, Os.MACOS -> "$home/Music/Dawngasm"
+            }
+    }
 
     val nativeDir: String = "$configDir/native"
     val nativePlatformPath: String = "$nativeDir/$nativePlatformDir"
     val logsDir: String = "$configDir/logs"
     val settingsFile: String = "$configDir/settings.json"
-    val downloadDir: String = musicDir
+    val downloadDir: String get() = musicDir
 
     fun ensureDirectories() {
-        listOf(configDir, cacheDir, musicDir, nativeDir, nativePlatformPath, logsDir, downloadDir).forEach {
-            PlatformFileOps.ensureDir(it)
-        }
+        PlatformFileOps.ensureDir(configDir)
+        PlatformFileOps.ensureDir(cacheDir)
+        PlatformFileOps.ensureDir(logsDir)
     }
 
     fun shellQuote(value: String): String =

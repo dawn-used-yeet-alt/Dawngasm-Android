@@ -138,6 +138,7 @@ class GitHubGistSyncRemote(
 
     override val isReadOnly: Boolean = pat.isBlank()
     override val supportsArchiveChunks: Boolean = true
+    private var lastGistFiles: kotlinx.serialization.json.JsonObject? = null
 
     override suspend fun pull(ifNoneMatch: String?): RemotePullResult {
         val response = client.get("$GIST_API_BASE/$gistId") {
@@ -160,6 +161,7 @@ class GitHubGistSyncRemote(
         val etag = response.headers["ETag"]
         val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
         val files = root["files"]?.jsonObject ?: return RemotePullResult(null, notModified = false, etag = etag)
+        lastGistFiles = files
         val fileObj = files[filename]?.jsonObject
             ?: findEncryptedGistFile(files)
             ?: return RemotePullResult(null, notModified = false, etag = etag)
@@ -215,18 +217,20 @@ class GitHubGistSyncRemote(
     }
 
     override suspend fun pullChunk(chunkId: String): String? {
-        val response = client.get("$GIST_API_BASE/$gistId") {
-            header("User-Agent", Network.APP_USER_AGENT)
-            header("Accept", "application/vnd.github+json")
-            header("X-GitHub-Api-Version", GITHUB_API_VERSION)
-            if (pat.isNotBlank()) {
-                header("Authorization", "Bearer ${pat.trim()}")
-            }
-        }
-        if (!response.status.isSuccess()) return null
-        val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
-        val files = root["files"]?.jsonObject ?: return null
         val chunkName = chunkFilename(chunkId)
+        val files = lastGistFiles ?: run {
+            val response = client.get("$GIST_API_BASE/$gistId") {
+                header("User-Agent", Network.APP_USER_AGENT)
+                header("Accept", "application/vnd.github+json")
+                header("X-GitHub-Api-Version", GITHUB_API_VERSION)
+                if (pat.isNotBlank()) {
+                    header("Authorization", "Bearer ${pat.trim()}")
+                }
+            }
+            if (!response.status.isSuccess()) return null
+            val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            (root["files"]?.jsonObject ?: return null).also { lastGistFiles = it }
+        }
         val fileObj = files[chunkName]?.jsonObject ?: return null
         return readGistFileContent(fileObj)?.trim()?.takeIf { it.isNotEmpty() }
     }

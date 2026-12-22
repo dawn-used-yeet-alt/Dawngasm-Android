@@ -1,13 +1,8 @@
 package dev.dawngasm.app.data
 
-import dev.dawngasm.app.model.TrackJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
-import io.ktor.client.plugins.cookies.CookiesStorage
-import io.ktor.serialization.kotlinx.json.json
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -20,8 +15,6 @@ actual object Network {
     actual val BROWSER_USER_AGENT: String =
         "Mozilla/5.0 (Linux; Android 14; Dawngasm) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
-
-    val cookieStorage: CookiesStorage = AcceptAllCookiesStorage()
 
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -40,9 +33,6 @@ actual object Network {
         HttpClient(OkHttp) {
             engine {
                 preconfigured = client
-            }
-            install(ContentNegotiation) {
-                json(TrackJson.json)
             }
             install(HttpTimeout) {
                 requestTimeoutMillis = 90_000
@@ -70,25 +60,30 @@ object MemoryCookieJar : CookieJar {
         synchronized(cookies) {
             val now = System.currentTimeMillis()
             cookies.removeAll { it.expiresAt <= now }
-            val parts = rawCookieHeader.split(';').map { it.trim() }
-            for (part in parts) {
-                if (part.isEmpty() || !part.contains('=')) continue
-                val name = part.substringBefore('=').trim()
-                val value = part.substringAfter('=').trim()
-                if (name.isEmpty()) continue
-                try {
-                    val cookie = OkCookie.Builder()
-                        .name(name)
-                        .value(value)
-                        .domain(domain)
-                        .path("/")
-                        .secure()
-                        .build()
-                    cookies.removeAll {
-                        it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path
+            var start = 0
+            while (start <= rawCookieHeader.length) {
+                val end = rawCookieHeader.indexOf(';', start).let { if (it < 0) rawCookieHeader.length else it }
+                val eq = rawCookieHeader.indexOf('=', start)
+                if (eq in start until end) {
+                    val name = rawCookieHeader.substring(start, eq).trim()
+                    val value = rawCookieHeader.substring(eq + 1, end).trim()
+                    if (name.isNotEmpty()) {
+                        try {
+                            val cookie = OkCookie.Builder()
+                                .name(name)
+                                .value(value)
+                                .domain(domain)
+                                .path("/")
+                                .secure()
+                                .build()
+                            cookies.removeAll {
+                                it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path
+                            }
+                            cookies.add(cookie)
+                        } catch (_: Exception) {}
                     }
-                    cookies.add(cookie)
-                } catch (_: Exception) {}
+                }
+                start = end + 1
             }
         }
     }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -90,7 +89,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val useFloatingTopBar = style.isPrototype && showSearchRow
     val backgroundColor = MaterialTheme.colorScheme.background
-    val nowSeconds = remember(tracks) { Clock.nowEpochMillis() / 1000L }
+    val nowSeconds = remember(isRefreshing) { Clock.nowEpochMillis() / 1000L }
 
     LaunchedEffect(pendingScrollRestore, tracks.size) {
         val restore = pendingScrollRestore

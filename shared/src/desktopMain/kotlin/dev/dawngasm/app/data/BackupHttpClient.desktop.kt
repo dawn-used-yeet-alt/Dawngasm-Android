@@ -4,10 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
+import okhttp3.CookieJar
 
 actual fun createCookieFreeHttpClient(): HttpClient {
-    val cleanOkHttp = OkHttpClient.Builder()
+    val cleanOkHttp = Network.client.newBuilder()
+        .cookieJar(CookieJar.NO_COOKIES)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)

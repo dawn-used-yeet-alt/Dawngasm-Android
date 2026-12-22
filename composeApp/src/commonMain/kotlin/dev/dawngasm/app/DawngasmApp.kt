@@ -318,6 +318,17 @@ fun DawngasmApp(
 
     // One definition of every screen, with the desktop shell switching a few
     // layout flags. That keeps both shells in sync as the window is resized.
+    val searchSummary = remember(
+        state.similarSourceTrack,
+        state.query,
+        state.includeTags,
+        state.excludeTags,
+        state.sort,
+        state.window,
+        state.hosts,
+        state.excludeHosts,
+        state.authors,
+    ) { state.searchSummary }
     val screenContent: @Composable (NavigationTab, Boolean) -> Unit = { tab, desktop ->
         val horizontalPadding = if (desktop) {
             Dimens.DesktopHorizontalPadding
@@ -330,7 +341,7 @@ fun DawngasmApp(
                 savedIds = savedIds,
                 downloadedIds = downloadedIds,
                 downloadingIds = state.downloadingIds,
-                query = state.searchSummary,
+                query = searchSummary,
                 isLoading = state.isLoading,
                 isRefreshing = state.isRefreshing,
                 error = state.error,
@@ -517,7 +528,7 @@ fun DawngasmApp(
                             ) { tab ->
                                 when (tab) {
                                     NavigationTab.Home -> SearchRow(
-                                        query = state.searchSummary,
+                                        query = searchSummary,
                                         onClick = { searchOpen = true },
                                         onClear = actions::clearSearch,
                                         shortcutHint = "Ctrl K",

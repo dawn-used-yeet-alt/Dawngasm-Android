@@ -1,16 +1,13 @@
 package dev.dawngasm.app.data
 
-import dev.dawngasm.app.model.TrackJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.CookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.http.Cookie
 import io.ktor.http.Url
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,9 +32,6 @@ actual object Network {
             install(HttpCookies) {
                 this.storage = cookieStorage
             }
-            install(ContentNegotiation) {
-                json(TrackJson.json)
-            }
             install(HttpTimeout) {
                 requestTimeoutMillis = 90_000
                 connectTimeoutMillis = 20_000
@@ -51,22 +45,33 @@ actual object Network {
         if (cookieHeader.isBlank()) return
         val parsedUrl = runCatching { Url(url) }.getOrNull() ?: return
         val domain = parsedUrl.host.removePrefix("api.")
-        val parts = cookieHeader.split(';').map { it.trim() }
-        for (part in parts) {
-            if (part.isEmpty() || !part.contains('=')) continue
-            val name = part.substringBefore('=').trim()
-            val value = part.substringAfter('=').trim()
-            if (name.isNotEmpty()) {
-                val cookie = Cookie(
-                    name = name,
-                    value = value,
-                    domain = domain,
-                    path = "/",
-                    secure = true,
-                )
-                scope.launch {
-                    cookieStorage.addCookie(parsedUrl, cookie)
+        val cookies = buildList {
+            var start = 0
+            while (start <= cookieHeader.length) {
+                val end = cookieHeader.indexOf(';', start).let { if (it < 0) cookieHeader.length else it }
+                val eq = cookieHeader.indexOf('=', start)
+                if (eq in start until end) {
+                    val name = cookieHeader.substring(start, eq).trim()
+                    val value = cookieHeader.substring(eq + 1, end).trim()
+                    if (name.isNotEmpty()) {
+                        add(
+                            Cookie(
+                                name = name,
+                                value = value,
+                                domain = domain,
+                                path = "/",
+                                secure = true,
+                            ),
+                        )
+                    }
                 }
+                start = end + 1
+            }
+        }
+        if (cookies.isEmpty()) return
+        scope.launch {
+            for (cookie in cookies) {
+                cookieStorage.addCookie(parsedUrl, cookie)
             }
         }
     }
