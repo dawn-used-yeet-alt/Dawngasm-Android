@@ -61,7 +61,6 @@ kotlin {
                 implementation("dev.brahmkshatriya.compose.desktop:desktop-native:$composeNativeVersion")
                 implementation("dev.brahmkshatriya.kmplayer:kmplayer:0.2.8")
                 implementation("dev.brahmkshatriya.kmedianotification:lib:0.1.3")
-                implementation("io.ktor:ktor-network:$ktorVersion")
             }
         }
     }
