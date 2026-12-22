@@ -2,11 +2,11 @@ plugins {
     kotlin("multiplatform") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("org.jetbrains.compose") version "1.13.0"
-    id("dev.brahmkshatriya.compose") version "1.13.0"
+    id("org.jetbrains.compose") version "1.14.0-alpha01"
+    id("dev.brahmkshatriya.compose") version "1.14.0-alpha01"
 }
 
-val composeNativeVersion = "1.13.0"
+val composeNativeVersion = "1.14.0-alpha01"
 val ktorVersion = "3.1.3"
 
 kotlin {
@@ -48,7 +48,7 @@ kotlin {
                 implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
                 implementation("com.russhwolf:multiplatform-settings:1.3.0")
-                implementation("com.squareup.okio:okio:3.10.2")
+                implementation("com.squareup.okio:okio:3.18.2")
                 implementation("dev.brahmkshatriya.compose.material3:material3:$composeNativeVersion")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             }
@@ -59,8 +59,8 @@ kotlin {
 
             dependencies {
                 implementation("dev.brahmkshatriya.compose.desktop:desktop-native:$composeNativeVersion")
-                implementation("dev.brahmkshatriya.kmplayer:kmplayer:0.2.7")
-                implementation("dev.brahmkshatriya.kmedianotification:lib:0.1.1")
+                implementation("dev.brahmkshatriya.kmplayer:kmplayer:0.2.8")
+                implementation("dev.brahmkshatriya.kmedianotification:lib:0.1.3")
                 implementation("io.ktor:ktor-network:$ktorVersion")
             }
         }
