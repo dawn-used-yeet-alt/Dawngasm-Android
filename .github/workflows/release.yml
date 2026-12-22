@@ -341,7 +341,10 @@ jobs:
             cp -L "$sdl_lib" desktopApp/packaging/bundle/libSDL3.so.0
           fi
 
-          VERSION="2.3.0"
+          VERSION="${{ inputs.tag_name }}"
+          if [[ -z "$VERSION" && "${GITHUB_REF}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME}"; fi
+          VERSION="${VERSION#v}"
+          if [[ -z "$VERSION" ]]; then VERSION="2.3.0"; fi
           cp desktopApp/packaging/nfpm.yaml /tmp/nfpm.yaml
           sed -i "s/\${VERSION}/$VERSION/g" /tmp/nfpm.yaml
 
