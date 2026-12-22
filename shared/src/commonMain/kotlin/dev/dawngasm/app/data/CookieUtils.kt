@@ -13,31 +13,36 @@ object CookieUtils {
         val cookieMap = linkedMapOf<String, String>()
         for (header in cookieHeaders) {
             if (header.isNullOrBlank()) continue
-            val pairs = header.split(';')
-            for (pair in pairs) {
-                val trimmed = pair.trim()
-                if (trimmed.isEmpty() || !trimmed.contains('=')) continue
-                val name = trimmed.substringBefore('=').trim()
-                val value = trimmed.substringAfter('=').trim()
-                if (name.isNotEmpty()) {
-                    cookieMap[name] = value
+            var start = 0
+            while (start <= header.length) {
+                val end = header.indexOf(';', start).let { if (it < 0) header.length else it }
+                val eq = header.indexOf('=', start)
+                if (eq in start until end) {
+                    val name = header.substring(start, eq).trim()
+                    val value = header.substring(eq + 1, end).trim()
+                    if (name.isNotEmpty()) {
+                        cookieMap[name] = value
+                    }
                 }
+                start = end + 1
             }
         }
-        return cookieMap.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        if (cookieMap.isEmpty()) return ""
+        return buildString {
+            var first = true
+            for ((name, value) in cookieMap) {
+                if (!first) append("; ")
+                first = false
+                append(name).append('=').append(value)
+            }
+        }
     }
 
     /**
      * Checks whether a raw cookie header contains a specific cookie name.
      */
-    fun hasCookie(cookieHeader: String?, cookieName: String): Boolean {
-        if (cookieHeader.isNullOrBlank() || cookieName.isBlank()) return false
-        val prefix = "$cookieName="
-        return cookieHeader.split(';').any {
-            val trimmed = it.trim()
-            trimmed.startsWith(prefix, ignoreCase = true) && trimmed.length > prefix.length
-        }
-    }
+    fun hasCookie(cookieHeader: String?, cookieName: String): Boolean =
+        !extractCookieValue(cookieHeader, cookieName).isNullOrEmpty()
 
     /**
      * Extracts the value of a specific cookie from a cookie header string.
@@ -45,11 +50,17 @@ object CookieUtils {
     fun extractCookieValue(cookieHeader: String?, cookieName: String): String? {
         if (cookieHeader.isNullOrBlank() || cookieName.isBlank()) return null
         val prefix = "$cookieName="
-        for (part in cookieHeader.split(';')) {
-            val trimmed = part.trim()
-            if (trimmed.startsWith(prefix, ignoreCase = true)) {
-                return trimmed.substring(prefix.length).trim()
+        var start = 0
+        while (start <= cookieHeader.length) {
+            val end = cookieHeader.indexOf(';', start).let { if (it < 0) cookieHeader.length else it }
+            var trimmedStart = start
+            while (trimmedStart < end && cookieHeader[trimmedStart].isWhitespace()) trimmedStart++
+            if (end - trimmedStart >= prefix.length &&
+                cookieHeader.regionMatches(trimmedStart, prefix, 0, prefix.length, ignoreCase = true)
+            ) {
+                return cookieHeader.substring(trimmedStart + prefix.length, end).trim()
             }
+            start = end + 1
         }
         return null
     }

@@ -101,7 +101,8 @@ data class AppFeedSnapshot(
 
 @OptIn(UnstableApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application), DawngasmActions {
-    private val prefs = AppPreferences(application)
+    private val prefs = (application as? DawngasmApplication)?.prefs ?: AppPreferences(application)
+    private val initialSyncConfig = prefs.syncConfig()
     private val api = DawngasmApi()
     private val resolver = AudioResolver.shared(application)
     private val downloader = AndroidTrackDownloader(application)
@@ -136,6 +137,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
                     loadFeed(reset = true)
                 }
             },
+            initialConfig = initialSyncConfig,
         )
     }
 
@@ -157,10 +159,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         }
     }
 
-    private val sessionToken = SessionToken(
-        application,
-        ComponentName(application, PlaybackService::class.java),
-    )
+    private val sessionToken by lazy {
+        SessionToken(
+            application,
+            ComponentName(application, PlaybackService::class.java),
+        )
+    }
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
     @Volatile
@@ -445,6 +449,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
 
     override fun showSimilar(track: Track, scrollIndex: Int, scrollOffset: Int) {
         val state = _uiState.value
+        if (feedStack.size >= 10) {
+            feedStack.removeFirst()
+        }
         feedStack.addLast(
             AppFeedSnapshot(
                 tracks = state.tracks,
@@ -767,19 +774,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Da
         val state = _uiState.value
         if (track.id in state.downloadingIds) return
         val existing = state.downloads.firstOrNull { it.id == track.id }
-        if (existing != null && downloader.exists(existing.localUri)) {
-            emitMessage("Already downloaded")
-            return
-        }
 
         _uiState.update { it.copy(downloadingIds = it.downloadingIds + track.id) }
         viewModelScope.launch {
             try {
+                if (existing != null && withContext(Dispatchers.IO) { downloader.exists(existing.localUri) }) {
+                    emitMessage("Already downloaded")
+                    return@launch
+                }
                 val audio = resolver.resolve(track)
                 val saved = downloader.download(track, audio, _uiState.value.downloadTreeUri)
                 val local = track.copy(localUri = saved.uri.toString())
                 val next = listOf(local) + _uiState.value.downloads.filterNot { it.id == track.id }
-                prefs.saveDownloads(next)
+                withContext(Dispatchers.IO) { prefs.saveDownloads(next) }
                 _uiState.update { it.copy(downloads = next) }
                 emitMessage("Downloaded “${track.title}”")
             } catch (cancelled: CancellationException) {

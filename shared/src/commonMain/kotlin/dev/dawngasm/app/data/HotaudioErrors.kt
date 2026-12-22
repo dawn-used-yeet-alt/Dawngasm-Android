@@ -6,24 +6,22 @@ package dev.dawngasm.app.data
 object HotaudioErrors {
     fun detail(error: Throwable): String = error.message.orEmpty()
 
-    fun isChallenge(error: Throwable): Boolean {
-        val text = "${error.message.orEmpty()} ${detail(error)}"
-        return text.contains("challenge", ignoreCase = true)
-    }
+    fun isChallenge(error: Throwable): Boolean =
+        detail(error).contains("challenge", ignoreCase = true)
 
     fun isRateLimit(error: Throwable): Boolean {
-        val text = "${error.message.orEmpty()} ${detail(error)}"
+        val text = detail(error)
         return text.contains("429") || text.contains("too many requests", ignoreCase = true)
     }
 
     fun isTimeout(error: Throwable): Boolean {
-        val text = "${error.message.orEmpty()} ${detail(error)}"
+        val text = detail(error)
         return text.contains("timeout", ignoreCase = true) ||
             text.contains("timed out", ignoreCase = true)
     }
 
     fun isDnsOrTransient(error: Throwable): Boolean {
-        val text = "${error.message.orEmpty()} ${detail(error)}"
+        val text = detail(error)
         return text.contains("failed to lookup address information", ignoreCase = true) ||
             text.contains("No address associated with hostname", ignoreCase = true) ||
             text.contains("Name or service not known", ignoreCase = true) ||

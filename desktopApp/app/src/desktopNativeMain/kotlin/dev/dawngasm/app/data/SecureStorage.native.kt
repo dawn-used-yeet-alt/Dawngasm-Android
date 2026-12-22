@@ -9,19 +9,26 @@ import kotlinx.serialization.json.Json
 @OptIn(ExperimentalForeignApi::class)
 actual object PlatformSecureStorage : SecureStorage {
     private val serializer = MapSerializer(String.serializer(), String.serializer())
+    private var cached: MutableMap<String, String>? = null
 
     private fun vaultPath(): String = "${DesktopPlatform.configDir}/vault.json"
 
-    actual override fun getString(key: String): String? = readMap()[key]
+    private fun loadedMap(): MutableMap<String, String> {
+        cached?.let { return it }
+        return readMap().toMutableMap().also { cached = it }
+    }
+
+    actual override fun getString(key: String): String? = loadedMap()[key]
 
     actual override fun putString(key: String, value: String) {
-        val map = readMap().toMutableMap()
+        val map = loadedMap()
+        if (map[key] == value) return
         map[key] = value
         writeMap(map)
     }
 
     actual override fun remove(key: String) {
-        val map = readMap().toMutableMap()
+        val map = loadedMap()
         if (map.remove(key) != null) {
             writeMap(map)
         }

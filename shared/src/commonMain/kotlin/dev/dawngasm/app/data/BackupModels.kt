@@ -26,13 +26,7 @@ data class DawngasmBackup(
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
 
-        val json: Json = Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-            encodeDefaults = true
-            explicitNulls = false
-            coerceInputValues = true
-        }
+        val json: Json get() = dev.dawngasm.app.model.TrackJson.json
 
         fun toJson(backup: DawngasmBackup): String =
             json.encodeToString(serializer(), backup)

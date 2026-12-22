@@ -404,7 +404,7 @@ fun SearchSheet(
                         label = "Sort",
                         value = SearchSyntax.sortLabel(sort),
                         icon = Icons.AutoMirrored.Rounded.Sort,
-                        options = SearchSyntax.SORTS.map { it to SearchSyntax.sortLabel(it) },
+                        options = SORT_OPTIONS,
                         onSelect = { sort = it },
                         modifier = Modifier.weight(1f),
                     )
@@ -1077,6 +1077,8 @@ private fun HostDropdownField(
         }
     }
 }
+
+private val SORT_OPTIONS = SearchSyntax.SORTS.map { it to SearchSyntax.sortLabel(it) }
 
 private val WINDOW_OPTIONS = listOf(
     "day" to "Past day",

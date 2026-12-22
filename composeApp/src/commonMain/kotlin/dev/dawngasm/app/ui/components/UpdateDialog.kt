@@ -89,14 +89,19 @@ fun UpdateDialogOverlay(
         modifier = modifier,
     ) {
         val currentUpdate = update ?: return@AnimatedVisibility
-        val sizeLabel = AppUpdater.formatByteSize(currentUpdate.assetSizeBytes)
-        val packageMeta = buildString {
-            if (!currentUpdate.assetName.isNullOrBlank()) {
-                append(currentUpdate.assetName)
-                if (sizeLabel.isNotEmpty()) append(" · $sizeLabel")
-            } else if (currentUpdate.targetLabel.isNotBlank()) {
-                append(currentUpdate.targetLabel)
+        val packageMeta = remember(currentUpdate) {
+            val sizeLabel = AppUpdater.formatByteSize(currentUpdate.assetSizeBytes)
+            buildString {
+                if (!currentUpdate.assetName.isNullOrBlank()) {
+                    append(currentUpdate.assetName)
+                    if (sizeLabel.isNotEmpty()) append(" · $sizeLabel")
+                } else if (currentUpdate.targetLabel.isNotBlank()) {
+                    append(currentUpdate.targetLabel)
+                }
             }
+        }
+        val formattedChangelog = remember(currentUpdate) {
+            formatChangelogText(currentUpdate.changelog)
         }
 
         Box(
@@ -224,7 +229,7 @@ fun UpdateDialogOverlay(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = formatChangelogText(currentUpdate.changelog),
+                                text = formattedChangelog,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -242,13 +247,13 @@ fun UpdateDialogOverlay(
                                 null
                             }
                             if (targetProgress != null) {
-                                val animatedProgress by animateFloatAsState(
+                                val animatedProgress = animateFloatAsState(
                                     targetValue = targetProgress,
                                     animationSpec = spring(stiffness = 500f),
                                     label = "updateDownloadProgress",
                                 )
                                 LinearProgressIndicator(
-                                    progress = { animatedProgress },
+                                    progress = { animatedProgress.value },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             } else {

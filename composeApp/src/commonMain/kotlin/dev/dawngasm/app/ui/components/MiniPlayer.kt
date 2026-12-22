@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.dawngasm.app.model.Track
@@ -451,15 +451,21 @@ private fun MiniPlayerSubtitle(
     isExpanded: Boolean,
     progressProvider: () -> PlaybackProgress,
 ) {
-    val subtitle = if (!isExpanded) {
-        val progress = progressProvider()
-        if (progress.durationMs > 0) {
-            "$displayAuthor · ${formatDuration(progress.positionMs)} / ${formatDuration(progress.durationMs)}"
-        } else {
-            displayAuthor
+    val subtitle by remember(displayAuthor, isExpanded, progressProvider) {
+        derivedStateOf {
+            if (!isExpanded) {
+                val progress = progressProvider()
+                val durSec = progress.durationMs / 1_000L
+                if (durSec > 0L) {
+                    val posSec = progress.positionMs / 1_000L
+                    "$displayAuthor · ${formatDuration(posSec * 1_000L)} / ${formatDuration(durSec * 1_000L)}"
+                } else {
+                    displayAuthor
+                }
+            } else {
+                displayAuthor
+            }
         }
-    } else {
-        displayAuthor
     }
     Text(
         text = subtitle,
@@ -540,6 +546,19 @@ private fun MiniPlayerExpandedControls(
         }
 
         val sliderInteractionSource = remember { MutableInteractionSource() }
+        val colorScheme = MaterialTheme.colorScheme
+        val defaultSliderColors = SliderDefaults.colors()
+        val sliderColors = remember(defaultSliderColors, colorScheme.primary, colorScheme.surfaceVariant) {
+            defaultSliderColors.copy(
+                thumbColor = colorScheme.primary,
+                activeTrackColor = colorScheme.primary,
+                inactiveTrackColor = colorScheme.surfaceVariant,
+            )
+        }
+        val durationSec = progress.durationMs / 1_000L
+        val formattedDuration = remember(durationSec) {
+            if (durationSec > 0L) formatDuration(durationSec * 1_000L) else "0:00"
+        }
         Slider(
             value = currentFraction,
             onValueChange = onScrubStart,
@@ -548,11 +567,7 @@ private fun MiniPlayerExpandedControls(
                 onScrubFinish(targetMs)
             },
             enabled = progress.durationMs > 0,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
+            colors = sliderColors,
             interactionSource = sliderInteractionSource,
             modifier = Modifier
                 .fillMaxWidth()
@@ -577,7 +592,7 @@ private fun MiniPlayerExpandedControls(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = if (progress.durationMs > 0) formatDuration(progress.durationMs) else "0:00",
+                    text = formattedDuration,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

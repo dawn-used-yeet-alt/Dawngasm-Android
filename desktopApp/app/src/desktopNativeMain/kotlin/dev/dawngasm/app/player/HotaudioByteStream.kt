@@ -102,12 +102,8 @@ internal class HotaudioByteStream(
             openedPath = null
             openedGeneration = -1
 
-            val okioPath = path.toPath()
-            if (!FileSystem.SYSTEM.exists(okioPath)) {
-                return null
-            }
             return runCatching {
-                FileSystem.SYSTEM.openReadOnly(okioPath).also {
+                FileSystem.SYSTEM.openReadOnly(path.toPath()).also {
                     handle = it
                     openedPath = path
                     openedGeneration = gen

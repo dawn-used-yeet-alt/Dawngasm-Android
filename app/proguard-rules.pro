@@ -1,6 +1,5 @@
-# Media3 / ExoPlayer
+# Media3 / ExoPlayer (consumer rules shipped by media3 artifacts handle reflection keeps)
 -dontwarn androidx.media3.**
--keep class androidx.media3.** { *; }
 
 # OkHttp
 -dontwarn okhttp3.**
@@ -20,6 +19,12 @@
 
 # rustls-platform-verifier
 -keep,includedescriptorclasses class org.rustls.platformverifier.** { *; }
+
+# Strip verbose and debug logging calls in release builds.
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}
 
 # Keep line numbers for crash reports without exposing the full mapping in logs.
 -keepattributes SourceFile,LineNumberTable

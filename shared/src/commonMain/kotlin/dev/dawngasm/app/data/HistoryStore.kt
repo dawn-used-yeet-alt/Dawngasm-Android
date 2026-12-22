@@ -34,13 +34,7 @@ class HistoryStore(
     private var orderedTracks: List<Track> = emptyList()
     private var uncompactedLines = 0
 
-    private val ndjson = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        encodeDefaults = true
-        explicitNulls = false
-        coerceInputValues = true
-    }
+    private val ndjson: Json get() = dev.dawngasm.app.model.TrackJson.json
 
     suspend fun load(
         legacyTracks: List<Track> = emptyList(),

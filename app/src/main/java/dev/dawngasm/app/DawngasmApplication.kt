@@ -24,10 +24,11 @@ class DawngasmApplication : Application() {
     private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val tlsInitStarted = AtomicBoolean(false)
     private val tlsInitLock = Any()
+    val prefs: AppPreferences by lazy { AppPreferences(this) }
 
     override fun onCreate() {
         super.onCreate()
-        HotaudioLog.i("Application.onCreate: initializing hotaudio runtime")
+        HotaudioLog.i("Application.onCreate: initializing runtime")
         PlatformFileOps.setCacheDir(cacheDir.absolutePath)
         PlatformFileOps.setDataDir(filesDir.absolutePath)
         PlatformSecureStorage.init(this)
@@ -52,10 +53,12 @@ class DawngasmApplication : Application() {
                 }
             }
         }
-        // Run native library load, TLS verifier setup, and initial cookie sync off the main thread.
+        // Only load libhotaudio_ffi.so / rustls-platform-verifier eagerly when the user has
+        // an active hotaudio clearance; otherwise defer until first hotaudio play or setup.
         initScope.launch {
-            val prefs = AppPreferences(this@DawngasmApplication)
-            HotaudioRuntime.initialize(prefs)
+            if (prefs.hotaudioClearance() != null) {
+                HotaudioRuntime.initialize(prefs)
+            }
             val audiochanClearance = prefs.audiochanClearance()
             if (audiochanClearance != null) {
                 Network.syncCookie("https://audiochan.com/", audiochanClearance.first)

@@ -126,6 +126,17 @@ actual fun HotaudioWebView(
         )
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.let { view ->
+                view.stopLoading()
+                view.navigationDelegate = null
+                view.configuration.userContentController.removeScriptMessageHandlerForName("clearanceBridge")
+            }
+            webViewRef = null
+        }
+    }
+
     UIKitView(
         modifier = modifier,
         factory = {

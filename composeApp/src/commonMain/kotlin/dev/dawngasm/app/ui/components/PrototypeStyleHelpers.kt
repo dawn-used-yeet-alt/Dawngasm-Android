@@ -148,15 +148,20 @@ fun Modifier.topCenterlineFadeMask(
 }
 
 @Composable
-fun prototypeOutlinedTextFieldColors(style: DawngasmVisualStyle): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = style.borderHover,
-        unfocusedBorderColor = style.borderInput,
-        focusedLabelColor = MaterialTheme.colorScheme.primary,
-        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        cursorColor = MaterialTheme.colorScheme.primary,
-    )
+fun prototypeOutlinedTextFieldColors(style: DawngasmVisualStyle): TextFieldColors {
+    val colorScheme = MaterialTheme.colorScheme
+    val defaults = OutlinedTextFieldDefaults.colors()
+    return androidx.compose.runtime.remember(style, colorScheme, defaults) {
+        defaults.copy(
+            focusedIndicatorColor = style.borderHover,
+            unfocusedIndicatorColor = style.borderInput,
+            focusedLabelColor = colorScheme.primary,
+            unfocusedLabelColor = colorScheme.onSurfaceVariant,
+            focusedLeadingIconColor = colorScheme.onSurfaceVariant,
+            unfocusedLeadingIconColor = colorScheme.onSurfaceVariant,
+            focusedTrailingIconColor = colorScheme.onSurfaceVariant,
+            unfocusedTrailingIconColor = colorScheme.onSurfaceVariant,
+            cursorColor = colorScheme.primary,
+        )
+    }
+}

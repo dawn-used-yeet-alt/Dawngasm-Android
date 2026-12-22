@@ -23,6 +23,8 @@ kotlin {
             freeCompilerArgs += listOf(
                 "-Xoverride-konan-properties=cacheableTargets=",
                 "-Xbinary=gc=cms",
+                "-Xbinary=smallBinary=true",
+                "-Xbinary=latin1Strings=true",
             )
         }
         val engineDep = when (name) {
@@ -38,14 +40,11 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin.srcDir("src/commonMain/kotlin")
             kotlin.srcDir("../../shared/src/commonMain/kotlin")
             kotlin.srcDir("../../composeApp/src/commonMain/kotlin")
 
             dependencies {
                 implementation("io.ktor:ktor-client-core:$ktorVersion")
-                implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
-                implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
                 implementation("com.russhwolf:multiplatform-settings:1.3.0")
                 implementation("com.squareup.okio:okio:3.18.2")
@@ -116,6 +115,25 @@ fun stageClearanceHelper() {
             helper.copyTo(dest, overwrite = true)
             dest.setExecutable(true, false)
             println("Staged clearance helper to $dest")
+        }
+    }
+}
+
+tasks.matching { it.name == "linkReleaseExecutableLinuxX64" }.configureEach {
+    doLast {
+        val kexe = layout.buildDirectory.file("bin/linuxX64/releaseExecutable/app.kexe").get().asFile
+        if (kexe.exists()) {
+            val before = kexe.length()
+            val exit = runCatching {
+                ProcessBuilder("strip", "--strip-unneeded", kexe.absolutePath)
+                    .inheritIO()
+                    .start()
+                    .waitFor()
+            }.getOrDefault(-1)
+            if (exit == 0) {
+                val after = kexe.length()
+                println("Stripped ${kexe.name}: $before -> $after bytes (${(before - after) / 1024} KB saved)")
+            }
         }
     }
 }

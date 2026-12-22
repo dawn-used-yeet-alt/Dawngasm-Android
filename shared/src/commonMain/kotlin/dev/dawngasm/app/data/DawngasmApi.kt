@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -370,11 +371,11 @@ class DawngasmApi(
             val row = rowElement as? JsonArray ?: continue
             fun strAt(col: Int): String {
                 if (col < 0 || col >= row.size) return ""
-                return runCatching { row[col].jsonPrimitive.content }.getOrDefault("")
+                return (row[col] as? JsonPrimitive)?.contentOrNull.orEmpty()
             }
             fun longAt(col: Int, default: Long = 0L): Long {
                 if (col < 0 || col >= row.size) return default
-                return runCatching { row[col].jsonPrimitive.longOrNull }.getOrNull() ?: default
+                return (row[col] as? JsonPrimitive)?.longOrNull ?: default
             }
 
             val id = strAt(idCol)
@@ -390,8 +391,8 @@ class DawngasmApi(
                 }
                 for (item in audioArr) {
                     val audioObj = item as? JsonObject ?: continue
-                    val hStr = runCatching { audioObj["host"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
-                    val uStr = runCatching { audioObj["url"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
+                    val hStr = (audioObj["host"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                    val uStr = (audioObj["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                     val host = AudioHost.fromLabel(hStr).takeIf { it != AudioHost.UNKNOWN }
                         ?: AudioLinks.hostOf(uStr)
                     if (host != AudioHost.UNKNOWN && uStr.isNotBlank()) {
@@ -418,7 +419,7 @@ class DawngasmApi(
                 resolvedAudioUrl = resolvedAudioUrl,
             )
         }
-        val hasMore = root["hasMore"]?.let { runCatching { it.jsonPrimitive.booleanOrNull }.getOrNull() } ?: false
+        val hasMore = (root["hasMore"] as? JsonPrimitive)?.booleanOrNull ?: false
         return ParsedSearch(
             posts = posts,
             hasMore = hasMore,
@@ -432,15 +433,15 @@ class DawngasmApi(
         val posts = ArrayList<RawPost>(postsArray.size)
         for (item in postsArray) {
             val obj = item as? JsonObject ?: continue
-            val id = runCatching { obj["id"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
+            val id = (obj["id"] as? JsonPrimitive)?.contentOrNull.orEmpty()
             if (id.isBlank()) continue
             posts += RawPost(
                 id = id,
-                title = runCatching { obj["title"]?.jsonPrimitive?.content }.getOrNull().orEmpty(),
-                author = runCatching { obj["author"]?.jsonPrimitive?.content }.getOrNull().orEmpty(),
-                subreddit = runCatching { obj["subreddit"]?.jsonPrimitive?.content }.getOrNull().orEmpty(),
-                score = runCatching { obj["score"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: 0L,
-                createdUtc = runCatching { obj["created_unix"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: 0L,
+                title = (obj["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                author = (obj["author"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                subreddit = (obj["subreddit"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                score = (obj["score"] as? JsonPrimitive)?.longOrNull ?: 0L,
+                createdUtc = (obj["created_unix"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 url = "",
                 selftext = "",
             )
@@ -540,14 +541,16 @@ class DawngasmApi(
             parameters.append("showDeleted", "1")
         }.build()
 
+        private val WINDOW_DAYS_REGEX = Regex("""^(\d{1,5})d$""")
+
         fun parseTags(body: String): List<TagSuggestion> {
             val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
             val array = root["tags"] as? JsonArray ?: return emptyList()
             return buildList {
                 for (item in array) {
                     val obj = item as? JsonObject ?: continue
-                    val tag = runCatching { obj["tag"]?.jsonPrimitive?.content?.trim() }.getOrNull().orEmpty()
-                    val count = runCatching { obj["count"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: 0L
+                    val tag = (obj["tag"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                    val count = (obj["count"] as? JsonPrimitive)?.longOrNull ?: 0L
                     if (tag.isNotEmpty()) add(TagSuggestion(tag, count))
                 }
             }
@@ -559,8 +562,8 @@ class DawngasmApi(
             return buildList {
                 for (item in array) {
                     val obj = item as? JsonObject ?: continue
-                    val author = runCatching { obj["author"]?.jsonPrimitive?.content?.trim() }.getOrNull().orEmpty()
-                    val count = runCatching { obj["count"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: 0L
+                    val author = (obj["author"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                    val count = (obj["count"] as? JsonPrimitive)?.longOrNull ?: 0L
                     if (author.isNotEmpty()) add(AuthorSuggestion(author, count))
                 }
             }
@@ -576,7 +579,7 @@ class DawngasmApi(
             "week", "7d" -> "7d"
             "month", "year", "all" -> window
             else -> {
-                val days = Regex("""^(\d{1,5})d$""")
+                val days = WINDOW_DAYS_REGEX
                     .find(window)
                     ?.groupValues
                     ?.getOrNull(1)

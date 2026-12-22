@@ -87,6 +87,17 @@ actual fun HotaudioWebView(
         }
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.let { view ->
+                view.stopLoading()
+                view.removeJavascriptInterface("ClearanceBridge")
+                view.destroy()
+            }
+            webViewRef = null
+        }
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { ctx ->

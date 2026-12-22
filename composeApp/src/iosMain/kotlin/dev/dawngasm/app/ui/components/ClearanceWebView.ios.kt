@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
-import dev.dawngasm.app.data.CookieUtils
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSError
@@ -115,6 +114,17 @@ actual fun ClearanceWebView(
                 view.evaluateJavaScript(ClearanceScripts.AUDIOCHAN_TURNSTILE_INJECTION, null)
             },
         )
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.let { view ->
+                view.stopLoading()
+                view.navigationDelegate = null
+                view.configuration.userContentController.removeScriptMessageHandlerForName("audiochanBridge")
+            }
+            webViewRef = null
+        }
     }
 
     UIKitView(

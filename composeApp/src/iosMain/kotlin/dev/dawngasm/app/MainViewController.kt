@@ -66,8 +66,16 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
     }
 
     DawngasmTheme(theme = state.theme) {
-        when {
-            showAudiochanClearance -> {
+        androidx.compose.foundation.layout.Box {
+            DawngasmApp(
+                state = state,
+                progressProvider = { progressState.value },
+                messages = presenter.messages,
+                actions = presenter,
+                settingsPlatform = settingsPlatform,
+                appVersion = "2.3.0",
+            )
+            if (showAudiochanClearance) {
                 AudiochanClearanceScreen(
                     onClearanceCaptured = { rawCookie, userAgent ->
                         presenter.saveAudiochanClearance(rawCookie, userAgent)
@@ -77,8 +85,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
                         showAudiochanClearance = false
                     },
                 )
-            }
-            showHotaudioClearance -> {
+            } else if (showHotaudioClearance) {
                 HotaudioClearanceScreen(
                     onClearanceCaptured = { rawCookie, userAgent, ip, family ->
                         presenter.saveHotaudioClearance(rawCookie, userAgent, ip, family)
@@ -87,16 +94,6 @@ fun MainViewController(): UIViewController = ComposeUIViewController(
                     onClose = {
                         showHotaudioClearance = false
                     },
-                )
-            }
-            else -> {
-                DawngasmApp(
-                    state = state,
-                    progressProvider = { progressState.value },
-                    messages = presenter.messages,
-                    actions = presenter,
-                    settingsPlatform = settingsPlatform,
-                    appVersion = "2.3.0",
                 )
             }
         }

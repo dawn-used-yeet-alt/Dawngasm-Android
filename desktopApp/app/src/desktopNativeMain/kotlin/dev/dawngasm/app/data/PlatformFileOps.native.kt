@@ -42,17 +42,13 @@ actual object PlatformFileOps {
     }
 
     actual fun readText(path: String): String? = runCatching {
-        val p = path.toPath()
-        if (!FileSystem.SYSTEM.exists(p)) return null
-        FileSystem.SYSTEM.read(p) {
+        FileSystem.SYSTEM.read(path.toPath()) {
             readUtf8()
         }
     }.getOrNull()
 
     actual fun readBytes(path: String): ByteArray? = runCatching {
-        val p = path.toPath()
-        if (!FileSystem.SYSTEM.exists(p)) return null
-        FileSystem.SYSTEM.read(p) {
+        FileSystem.SYSTEM.read(path.toPath()) {
             readByteArray()
         }
     }.getOrNull()

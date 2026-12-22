@@ -231,7 +231,7 @@ private fun TrackList(
 
     val listState = rememberLazyListState()
     val backgroundColor = MaterialTheme.colorScheme.background
-    val nowSeconds = remember(tracks) { Clock.nowEpochMillis() / 1000L }
+    val nowSeconds = remember { Clock.nowEpochMillis() / 1000L }
     val isScrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2

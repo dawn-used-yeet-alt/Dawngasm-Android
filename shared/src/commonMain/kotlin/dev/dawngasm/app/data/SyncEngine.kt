@@ -54,6 +54,7 @@ class SyncEngine(
     private val gistCreator: suspend (pat: String, filename: String, initialContent: String) -> GitHubGistSyncRemote.CreatedGist =
         { pat, filename, content -> GitHubGistSyncRemote.createPrivateGist(pat, filename, content) },
     private val onStateApplied: suspend (AppliedSyncState) -> Unit = {},
+    initialConfig: SyncConfig = prefs.syncConfig(),
 ) {
     private val syncMutex = Mutex()
     private val metaMutex = Mutex()
@@ -61,7 +62,7 @@ class SyncEngine(
     private var debounceJob: Job? = null
     private var debounceIsHistoryOnly = false
 
-    private val _status = MutableStateFlow(SyncStatus(config = prefs.syncConfig()))
+    private val _status = MutableStateFlow(SyncStatus(config = initialConfig))
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
     // --- One-time export / import -----------------------------------------

@@ -261,7 +261,14 @@ object AppUpdater {
     const val RELEASES_PAGE_URL =
         "https://github.com/dawn-used-yeet-alt/Dawngasm-Android/releases/latest"
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json: Json get() = dev.dawngasm.app.model.TrackJson.json
+    private val X64_TOKEN_REGEX = Regex("(^|[^a-z0-9])x64($|[^a-z0-9])")
+    private val X86_TOKEN_REGEX = Regex("(^|[^a-z0-9])x86($|[^a-z0-9])")
+    private val X86_64_TOKENS = listOf("x86_64", "amd64", "x64")
+    private val ARM64_TOKENS = listOf("arm64", "aarch64")
+    private val X86_TOKENS = listOf("x86", "i386", "i686")
+    private val ARMV7_TOKENS = listOf("armeabi-v7a", "armv7")
+    private val ALL_ARCH_TOKENS = listOf("x86_64", "amd64", "x64", "arm64", "aarch64", "i386", "i686", "armeabi-v7a", "armv7")
 
     fun normalizeVersion(raw: String): String =
         raw.trim().removePrefix("v").removePrefix("V")
@@ -314,29 +321,25 @@ object AppUpdater {
     }
 
     private fun archTokensFor(arch: String): List<String> = when (normalizeArch(arch)) {
-        "x86_64" -> listOf("x86_64", "amd64", "x64")
-        "arm64" -> listOf("arm64", "aarch64")
-        "x86" -> listOf("x86", "i386", "i686")
-        "armeabi-v7a" -> listOf("armeabi-v7a", "armv7")
+        "x86_64" -> X86_64_TOKENS
+        "arm64" -> ARM64_TOKENS
+        "x86" -> X86_TOKENS
+        "armeabi-v7a" -> ARMV7_TOKENS
         else -> listOf(arch.trim().lowercase()).filter { it.isNotEmpty() }
     }
 
-    private fun allKnownArchTokens(): List<String> =
-        listOf("x86_64", "amd64", "x64", "arm64", "aarch64", "i386", "i686", "armeabi-v7a", "armv7")
-
-    private fun containsToken(nameLower: String, token: String): Boolean {
-        if (token == "x64" || token == "x86") {
-            return Regex("(^|[^a-z0-9])$token($|[^a-z0-9])").containsMatchIn(nameLower)
-        }
-        return nameLower.contains(token)
+    private fun containsToken(nameLower: String, token: String): Boolean = when (token) {
+        "x64" -> X64_TOKEN_REGEX.containsMatchIn(nameLower)
+        "x86" -> X86_TOKEN_REGEX.containsMatchIn(nameLower)
+        else -> nameLower.contains(token)
     }
 
     private fun matchesTargetArch(assetNameLower: String, targetArch: String): Boolean =
         archTokensFor(targetArch).any { containsToken(assetNameLower, it) }
 
     private fun matchesConflictingArch(assetNameLower: String, targetArch: String): Boolean {
-        val ownTokens = archTokensFor(targetArch).toSet()
-        return allKnownArchTokens().any { token ->
+        val ownTokens = archTokensFor(targetArch)
+        return ALL_ARCH_TOKENS.any { token ->
             token !in ownTokens && containsToken(assetNameLower, token)
         }
     }
@@ -359,7 +362,7 @@ object AppUpdater {
                 apks.firstOrNull { it.name.lowercase().contains("universal") }
                     ?: apks.firstOrNull { asset ->
                         val lower = asset.name.lowercase()
-                        allKnownArchTokens().none { containsToken(lower, it) }
+                        ALL_ARCH_TOKENS.none { containsToken(lower, it) }
                     }
                     ?: apks.firstOrNull()
             }

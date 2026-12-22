@@ -10,6 +10,8 @@ class NativeSettings(
     private val filePath: String = DesktopPlatform.settingsFile,
 ) : Settings {
     private val values: MutableMap<String, String> = readFile()
+    private var batchDepth: Int = 0
+    private var batchDirty: Boolean = false
 
     override val keys: Set<String>
         get() = values.keys.toSet()
@@ -17,14 +19,38 @@ class NativeSettings(
     override val size: Int
         get() = values.size
 
+    inline fun <T> batch(block: () -> T): T {
+        beginBatch()
+        return try {
+            block()
+        } finally {
+            endBatch()
+        }
+    }
+
+    fun beginBatch() {
+        batchDepth++
+    }
+
+    fun endBatch() {
+        if (batchDepth <= 0) return
+        batchDepth--
+        if (batchDepth == 0 && batchDirty) {
+            batchDirty = false
+            persist()
+        }
+    }
+
     override fun clear() {
+        if (values.isEmpty()) return
         values.clear()
-        persist()
+        markDirty()
     }
 
     override fun remove(key: String) {
-        values.remove(key)
-        persist()
+        if (values.remove(key) != null) {
+            markDirty()
+        }
     }
 
     override fun hasKey(key: String): Boolean = values.containsKey(key)
@@ -44,8 +70,9 @@ class NativeSettings(
     override fun getLongOrNull(key: String): Long? = values[key]?.toLongOrNull()
 
     override fun putString(key: String, value: String) {
+        if (values[key] == value) return
         values[key] = value
-        persist()
+        markDirty()
     }
 
     override fun getString(key: String, defaultValue: String): String =
@@ -74,6 +101,14 @@ class NativeSettings(
 
     override fun getBooleanOrNull(key: String): Boolean? =
         values[key]?.toBooleanStrictOrNull()
+
+    private fun markDirty() {
+        if (batchDepth > 0) {
+            batchDirty = true
+        } else {
+            persist()
+        }
+    }
 
     private fun readFile(): MutableMap<String, String> {
         val text = PlatformFileOps.readText(filePath) ?: return mutableMapOf()

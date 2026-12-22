@@ -104,7 +104,7 @@ fun PillTabs(
             LibrarySubTab.Saved -> 1f
             LibrarySubTab.Downloads -> 2f
         }
-        val animatedIndex by animateFloatAsState(
+        val animatedIndex = animateFloatAsState(
             targetValue = targetIndex,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioLowBouncy,
@@ -115,7 +115,7 @@ fun PillTabs(
 
         Box(
             modifier = Modifier
-                .offset { IntOffset(x = (tabWidth * animatedIndex).roundToPx(), y = 0) }
+                .offset { IntOffset(x = (tabWidth * animatedIndex.value).roundToPx(), y = 0) }
                 .width(tabWidth)
                 .fillMaxHeight()
                 .clip(CircleShape)

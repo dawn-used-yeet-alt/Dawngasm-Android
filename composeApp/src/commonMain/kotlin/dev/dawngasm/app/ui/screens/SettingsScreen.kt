@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -183,7 +182,9 @@ fun SettingsScreen(
     bottomInset: Dp = 0.dp,
     horizontalPadding: Dp = Dimens.ScreenHorizontalPadding,
 ) {
-    val clearanceDetail = platform.hotaudioClearanceDetail()
+    val clearanceDetail = remember(hotaudioConnected, platform) {
+        platform.hotaudioClearanceDetail()
+    }
     var tagDraft by rememberSaveable { mutableStateOf("") }
     var tagSuggestions by remember { mutableStateOf(emptyList<TagSuggestion>()) }
     var tagSearching by remember { mutableStateOf(false) }
@@ -220,81 +221,6 @@ fun SettingsScreen(
         tagSearching = false
     }
 
-    val sections: List<@Composable (Modifier) -> Unit> = listOf(
-        { sectionModifier ->
-            AppearanceAndPlaybackSection(
-                modifier = sectionModifier,
-                selectedTheme = theme,
-                onThemeChange = onThemeChange,
-                mediaSessionEnabled = mediaSessionServiceEnabled,
-                onToggleMediaSession = onToggleMediaSessionService,
-                isDesktop = isDesktop,
-                inverseDesktopScroll = inverseDesktopScroll,
-                onToggleInverseDesktopScroll = onToggleInverseDesktopScroll,
-                wideLayout = wideLayout,
-            )
-        },
-        { sectionModifier ->
-            BlockedTagsSection(
-                modifier = sectionModifier,
-                blockedTags = blockedTags,
-                blockedTagsExpanded = blockedTagsExpanded,
-                onExpandedChange = { blockedTagsExpanded = it },
-                tagDraft = tagDraft,
-                onTagDraftChange = { tagDraft = it },
-                tagSuggestions = tagSuggestions,
-                tagSearching = tagSearching,
-                onClearDraft = {
-                    tagDraft = ""
-                    tagSuggestions = emptyList()
-                },
-                onAddBlockedTag = { raw -> addBlockedTag(raw) },
-                onRemoveBlockedTag = onRemoveBlockedTag,
-            )
-        },
-        { sectionModifier ->
-            DownloadsSection(
-                modifier = sectionModifier,
-                downloadFolderLabel = downloadFolderLabel,
-                downloadTreeUri = downloadTreeUri,
-                platform = platform,
-                onDownloadTreeChange = onDownloadTreeChange,
-                onClearDownloads = onClearDownloads,
-            )
-        },
-        { sectionModifier ->
-            HostClearancesSection(
-                modifier = sectionModifier,
-                hotaudioConnected = hotaudioConnected,
-                hotaudioClearanceDetail = clearanceDetail,
-                audiochanConnected = audiochanConnected,
-                platform = platform,
-                onClearHotaudioClearance = onClearHotaudioClearance,
-                onClearAudiochanClearance = onClearAudiochanClearance,
-            )
-        },
-        { sectionModifier ->
-            CrossDeviceSyncSection(
-                modifier = sectionModifier,
-                syncStatus = syncStatus,
-                onConfigureSync = onConfigureSync,
-                onUnlockSync = onUnlockSync,
-                onSyncNow = onSyncNow,
-                onDisableSync = onDisableSync,
-                onNotifyMessage = onNotifyMessage,
-            )
-        },
-        { sectionModifier ->
-            EncryptedBackupSection(
-                modifier = sectionModifier,
-                platform = platform,
-                onExportBackup = onExportBackup,
-                onImportBackup = onImportBackup,
-                onNotifyMessage = onNotifyMessage,
-            )
-        },
-    )
-
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -302,7 +228,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(
             start = horizontalPadding,
             end = horizontalPadding,
-            top = if (wideLayout) 20.dp else 20.dp,
+            top = 20.dp,
             bottom = 32.dp + bottomInset,
         ),
         verticalArrangement = Arrangement.spacedBy(if (wideLayout) 16.dp else 12.dp),
@@ -321,29 +247,162 @@ fun SettingsScreen(
         }
 
         if (wideLayout) {
-            itemsIndexed(
-                items = sections.chunked(2),
-                key = { index, _ -> "settings_row_$index" },
-            ) { _, row ->
+            item(key = "settings_row_0") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    row.forEach { section ->
-                        section(Modifier.weight(1f))
-                    }
-                    if (row.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+                    AppearanceAndPlaybackSection(
+                        modifier = Modifier.weight(1f),
+                        selectedTheme = theme,
+                        onThemeChange = onThemeChange,
+                        mediaSessionEnabled = mediaSessionServiceEnabled,
+                        onToggleMediaSession = onToggleMediaSessionService,
+                        isDesktop = isDesktop,
+                        inverseDesktopScroll = inverseDesktopScroll,
+                        onToggleInverseDesktopScroll = onToggleInverseDesktopScroll,
+                        wideLayout = true,
+                    )
+                    BlockedTagsSection(
+                        modifier = Modifier.weight(1f),
+                        blockedTags = blockedTags,
+                        blockedTagsExpanded = blockedTagsExpanded,
+                        onExpandedChange = { blockedTagsExpanded = it },
+                        tagDraft = tagDraft,
+                        onTagDraftChange = { tagDraft = it },
+                        tagSuggestions = tagSuggestions,
+                        tagSearching = tagSearching,
+                        onClearDraft = {
+                            tagDraft = ""
+                            tagSuggestions = emptyList()
+                        },
+                        onAddBlockedTag = { raw -> addBlockedTag(raw) },
+                        onRemoveBlockedTag = onRemoveBlockedTag,
+                    )
+                }
+            }
+            item(key = "settings_row_1") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    DownloadsSection(
+                        modifier = Modifier.weight(1f),
+                        downloadFolderLabel = downloadFolderLabel,
+                        downloadTreeUri = downloadTreeUri,
+                        platform = platform,
+                        onDownloadTreeChange = onDownloadTreeChange,
+                        onClearDownloads = onClearDownloads,
+                    )
+                    HostClearancesSection(
+                        modifier = Modifier.weight(1f),
+                        hotaudioConnected = hotaudioConnected,
+                        hotaudioClearanceDetail = clearanceDetail,
+                        audiochanConnected = audiochanConnected,
+                        platform = platform,
+                        onClearHotaudioClearance = onClearHotaudioClearance,
+                        onClearAudiochanClearance = onClearAudiochanClearance,
+                    )
+                }
+            }
+            item(key = "settings_row_2") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    CrossDeviceSyncSection(
+                        modifier = Modifier.weight(1f),
+                        syncStatus = syncStatus,
+                        onConfigureSync = onConfigureSync,
+                        onUnlockSync = onUnlockSync,
+                        onSyncNow = onSyncNow,
+                        onDisableSync = onDisableSync,
+                        onNotifyMessage = onNotifyMessage,
+                    )
+                    EncryptedBackupSection(
+                        modifier = Modifier.weight(1f),
+                        platform = platform,
+                        onExportBackup = onExportBackup,
+                        onImportBackup = onImportBackup,
+                        onNotifyMessage = onNotifyMessage,
+                    )
                 }
             }
         } else {
-            itemsIndexed(
-                items = sections,
-                key = { index, _ -> "settings_section_$index" },
-            ) { _, section ->
-                section(Modifier.fillMaxWidth())
+            item(key = "settings_section_appearance") {
+                AppearanceAndPlaybackSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    selectedTheme = theme,
+                    onThemeChange = onThemeChange,
+                    mediaSessionEnabled = mediaSessionServiceEnabled,
+                    onToggleMediaSession = onToggleMediaSessionService,
+                    isDesktop = isDesktop,
+                    inverseDesktopScroll = inverseDesktopScroll,
+                    onToggleInverseDesktopScroll = onToggleInverseDesktopScroll,
+                    wideLayout = false,
+                )
+            }
+            item(key = "settings_section_blocked_tags") {
+                BlockedTagsSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    blockedTags = blockedTags,
+                    blockedTagsExpanded = blockedTagsExpanded,
+                    onExpandedChange = { blockedTagsExpanded = it },
+                    tagDraft = tagDraft,
+                    onTagDraftChange = { tagDraft = it },
+                    tagSuggestions = tagSuggestions,
+                    tagSearching = tagSearching,
+                    onClearDraft = {
+                        tagDraft = ""
+                        tagSuggestions = emptyList()
+                    },
+                    onAddBlockedTag = { raw -> addBlockedTag(raw) },
+                    onRemoveBlockedTag = onRemoveBlockedTag,
+                )
+            }
+            item(key = "settings_section_downloads") {
+                DownloadsSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    downloadFolderLabel = downloadFolderLabel,
+                    downloadTreeUri = downloadTreeUri,
+                    platform = platform,
+                    onDownloadTreeChange = onDownloadTreeChange,
+                    onClearDownloads = onClearDownloads,
+                )
+            }
+            item(key = "settings_section_clearances") {
+                HostClearancesSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    hotaudioConnected = hotaudioConnected,
+                    hotaudioClearanceDetail = clearanceDetail,
+                    audiochanConnected = audiochanConnected,
+                    platform = platform,
+                    onClearHotaudioClearance = onClearHotaudioClearance,
+                    onClearAudiochanClearance = onClearAudiochanClearance,
+                )
+            }
+            item(key = "settings_section_sync") {
+                CrossDeviceSyncSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    syncStatus = syncStatus,
+                    onConfigureSync = onConfigureSync,
+                    onUnlockSync = onUnlockSync,
+                    onSyncNow = onSyncNow,
+                    onDisableSync = onDisableSync,
+                    onNotifyMessage = onNotifyMessage,
+                )
+            }
+            item(key = "settings_section_backup") {
+                EncryptedBackupSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    platform = platform,
+                    onExportBackup = onExportBackup,
+                    onImportBackup = onImportBackup,
+                    onNotifyMessage = onNotifyMessage,
+                )
             }
         }
 

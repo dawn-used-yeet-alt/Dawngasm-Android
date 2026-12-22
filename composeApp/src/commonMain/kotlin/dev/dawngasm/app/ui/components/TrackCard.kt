@@ -88,7 +88,7 @@ fun TrackCard(
     nowSeconds: Long = Clock.nowEpochMillis() / 1000L,
 ) {
     val style = LocalDawngasmVisualStyle.current
-    var isExpanded by rememberSaveable(track.id) { mutableStateOf(false) }
+    var isExpanded by remember(track.id) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -118,6 +118,16 @@ fun TrackCard(
     )
 
     val shape = ExpressiveCardShapes.forPosition(cardPosition)
+    val cardBorder = remember(style, isPlaying) {
+        if (style.isPrototype) {
+            BorderStroke(
+                width = 2.dp,
+                color = if (isPlaying) style.playingCardBorder else style.borderSubtle,
+            )
+        } else {
+            null
+        }
+    }
 
     Surface(
         modifier = modifier
@@ -153,14 +163,7 @@ fun TrackCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = if (style.isPrototype) {
-            BorderStroke(
-                width = 2.dp,
-                color = if (isPlaying) style.playingCardBorder else style.borderSubtle,
-            )
-        } else {
-            null
-        },
+        border = cardBorder,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {

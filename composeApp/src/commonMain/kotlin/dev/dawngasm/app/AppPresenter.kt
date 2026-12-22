@@ -85,6 +85,11 @@ class AppPresenter(
 ) : DawngasmActions {
     private val scope = CoroutineScope(coroutineDispatcher + SupervisorJob())
     private val historyStore = HistoryStore()
+    private val initialSyncConfig = prefs.syncConfig()
+    private val initialHotaudioClearance = prefs.hotaudioClearance()
+    private val initialAudiochanClearance = prefs.audiochanClearance()
+    private var lastHistoryTrackId: String? = null
+
     private val syncEngine = SyncEngine(
         prefs = prefs,
         historyStore = historyStore,
@@ -108,6 +113,7 @@ class AppPresenter(
                 loadFeed(reset = true)
             }
         },
+        initialConfig = initialSyncConfig,
     )
 
     private val _uiState = MutableStateFlow(initialState())
@@ -132,21 +138,29 @@ class AppPresenter(
     private val feedStack = ArrayDeque<FeedSnapshot>()
 
     init {
-        prefs.audiochanClearance()?.let { (cookie, _) ->
+        initialAudiochanClearance?.let { (cookie, _) ->
             Network.syncCookie("https://audiochan.com/", cookie)
             Network.syncCookie("https://api.audiochan.com/", cookie)
         }
-        if (prefs.hotaudioClearance() != null) {
+        if (initialHotaudioClearance != null) {
             HotaudioRuntime.applyClearance(prefs)
         }
 
         scope.launch {
+            val loadedSaved = prefs.saved()
+            val loadedDownloads = prefs.downloads()
             val loadedHistory = historyStore.load(
                 legacyTracks = prefs.history(),
                 onLegacyMigrated = prefs::clearLegacyHistory,
             )
-            _uiState.update { it.copy(history = loadedHistory) }
-            if (prefs.syncConfig().enabled) {
+            _uiState.update { current ->
+                current.copy(
+                    saved = if (current.saved.isEmpty()) loadedSaved else current.saved,
+                    downloads = if (current.downloads.isEmpty()) loadedDownloads else current.downloads,
+                    history = loadedHistory,
+                )
+            }
+            if (initialSyncConfig.enabled) {
                 syncEngine.syncNow()
             }
         }
@@ -158,17 +172,24 @@ class AppPresenter(
         }
 
         scope.launch {
-            var lastTrackId: String? = null
             player.state.collect { pState ->
-                _uiState.update { current ->
-                    current.copy(
-                        player = PlayerUiState(
-                            currentTrack = pState.currentTrack ?: current.player.currentTrack,
-                            isPlaying = pState.isPlaying,
-                            isLoading = pState.isLoading,
-                            error = pState.error,
-                        ),
-                    )
+                val curPlayer = _uiState.value.player
+                val nextTrack = pState.currentTrack ?: curPlayer.currentTrack
+                if (nextTrack != curPlayer.currentTrack ||
+                    pState.isPlaying != curPlayer.isPlaying ||
+                    pState.isLoading != curPlayer.isLoading ||
+                    pState.error != curPlayer.error
+                ) {
+                    _uiState.update { current ->
+                        current.copy(
+                            player = PlayerUiState(
+                                currentTrack = pState.currentTrack ?: current.player.currentTrack,
+                                isPlaying = pState.isPlaying,
+                                isLoading = pState.isLoading,
+                                error = pState.error,
+                            ),
+                        )
+                    }
                 }
                 if (pState.currentTrack != null) {
                     _progress.value = PlaybackProgress(
@@ -177,8 +198,8 @@ class AppPresenter(
                     )
                 }
                 val currentTrack = pState.currentTrack
-                if (currentTrack != null && currentTrack.id != lastTrackId) {
-                    lastTrackId = currentTrack.id
+                if (currentTrack != null && currentTrack.id != lastHistoryTrackId) {
+                    lastHistoryTrackId = currentTrack.id
                     recordHistory(currentTrack)
                 }
             }
@@ -188,27 +209,25 @@ class AppPresenter(
     }
 
     private fun initialState(): AppUiState {
-        val hasHotaudioClearance = prefs.hotaudioClearance() != null
-        val hasAudiochanClearance = prefs.audiochanClearance() != null
         val tree = prefs.downloadTreeUri()
 
         return AppUiState(
             isLoading = true,
-            saved = prefs.saved(),
+            saved = emptyList(),
             history = emptyList(),
-            downloads = prefs.downloads(),
+            downloads = emptyList(),
             query = "",
             sort = prefs.sort(),
             window = prefs.window(),
             blockedTags = prefs.blockedTags(),
             downloadTreeUri = tree,
             downloadFolderLabel = downloader?.folderLabel(tree) ?: fileSaver.folderLabel(tree),
-            hotaudioConnected = hasHotaudioClearance,
-            audiochanConnected = hasAudiochanClearance,
+            hotaudioConnected = initialHotaudioClearance != null,
+            audiochanConnected = initialAudiochanClearance != null,
             mediaSessionServiceEnabled = prefs.mediaSessionServiceEnabled(),
             inverseDesktopScroll = prefs.inverseDesktopScroll(),
             theme = prefs.theme(),
-            syncStatus = SyncStatus(config = prefs.syncConfig()),
+            syncStatus = SyncStatus(config = initialSyncConfig),
             updater = UpdaterState(autoCheckEnabled = prefs.autoUpdateCheckEnabled()),
         )
     }
@@ -479,7 +498,9 @@ class AppPresenter(
                         window = window,
                     )
                 }
-                persistFeed()
+                if (reset) {
+                    persistFeed()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -753,6 +774,7 @@ class AppPresenter(
 
     override fun play(track: Track, queue: List<Track>?) {
         val activeQueue = queue ?: _uiState.value.tracks
+        lastHistoryTrackId = track.id
         player.play(track, activeQueue)
         recordHistory(track)
     }

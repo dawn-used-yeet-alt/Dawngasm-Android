@@ -44,6 +44,7 @@ internal expect fun configurePlatformEnvironment()
 
 private fun configureNativeRuntime() {
     GC.autotune = true
+    GC.targetHeapUtilization = 0.75
     GC.heapTriggerCoefficient = 0.75
     configurePlatformEnvironment()
 }
@@ -75,7 +76,7 @@ fun main(args: Array<String>) {
     val prefs = AppPreferences(settings)
     val resolver = AudioResolver(prefs)
     val fileSaver = NativeFileSaver()
-    val player = NativeAudioPlayer(resolver)
+    val player = NativeAudioPlayer(resolver, initializeEagerly = false)
     val presenter = AppPresenter(
         prefs = prefs,
         resolver = resolver,
@@ -117,13 +118,15 @@ fun main(args: Array<String>) {
                 val isMaximized = windowState.placement == WindowPlacement.Maximized
                 val saveW = if (isMaximized) prefs.windowWidth() ?: width.value.roundToInt() else width.value.roundToInt()
                 val saveH = if (isMaximized) prefs.windowHeight() ?: height.value.roundToInt() else height.value.roundToInt()
-                prefs.saveWindowBounds(
-                    x = x,
-                    y = y,
-                    width = saveW,
-                    height = saveH,
-                    maximized = isMaximized,
-                )
+                settings.batch {
+                    prefs.saveWindowBounds(
+                        x = x,
+                        y = y,
+                        width = saveW,
+                        height = saveH,
+                        maximized = isMaximized,
+                    )
+                }
             }
         }
 
@@ -143,14 +146,17 @@ fun main(args: Array<String>) {
             title = "Dawngasm",
         ) {
             LaunchedEffect(Unit) {
+                // Warm up audio/MPRIS backends after the first window frame is scheduled
+                // so cold startup paints the UI without blocking on GStreamer/D-Bus init.
+                player.ensureInitializedAsync()
                 while (true) {
                     delay(60_000)
                     GC.schedule()
                 }
             }
             LaunchedEffect(windowState.size, windowState.placement) {
+                delay(400L)
                 persistWindowState()
-                GC.schedule()
             }
             val uiState by presenter.uiState.collectAsState()
             val progressState = presenter.progress.collectAsState()

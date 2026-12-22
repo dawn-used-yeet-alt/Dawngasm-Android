@@ -10,16 +10,23 @@ import kotlinx.serialization.json.Json
 actual object PlatformSecureStorage : SecureStorage {
     private val lock = Any()
     private val serializer = MapSerializer(String.serializer(), String.serializer())
+    private var cached: MutableMap<String, String>? = null
 
     private fun vaultFile(): Path = DesktopPlatform.configDir.resolve("vault.json")
 
+    private fun loadedMapLocked(): MutableMap<String, String> {
+        cached?.let { return it }
+        return readMap().toMutableMap().also { cached = it }
+    }
+
     actual override fun getString(key: String): String? = synchronized(lock) {
-        readMap()[key]
+        loadedMapLocked()[key]
     }
 
     actual override fun putString(key: String, value: String) {
         synchronized(lock) {
-            val map = readMap().toMutableMap()
+            val map = loadedMapLocked()
+            if (map[key] == value) return
             map[key] = value
             writeMap(map)
         }
@@ -27,7 +34,7 @@ actual object PlatformSecureStorage : SecureStorage {
 
     actual override fun remove(key: String) {
         synchronized(lock) {
-            val map = readMap().toMutableMap()
+            val map = loadedMapLocked()
             if (map.remove(key) != null) {
                 writeMap(map)
             }

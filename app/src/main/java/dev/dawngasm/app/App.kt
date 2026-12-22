@@ -37,7 +37,9 @@ fun AndroidDawngasmApp(viewModel: AppViewModel = viewModel()) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val prefs = remember(context) { AppPreferences(context) }
+    val prefs = remember(context) {
+        (context.applicationContext as? DawngasmApplication)?.prefs ?: AppPreferences(context)
+    }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
