@@ -83,6 +83,9 @@ class NativeAudioPlayer(
     @Volatile
     private var lastNotificationTrackId: String? = null
 
+    @Volatile
+    private var notificationActivated: Boolean = false
+
     init {
         if (initializeEagerly) {
             backendsInitialized = true
@@ -155,16 +158,36 @@ class NativeAudioPlayer(
                                 else -> kmPosMs
                             }
 
+                            val nextLoading = kmState.isBuffering || !readyNow
+                            val nextDurationMs = kmState.duration?.inWholeMilliseconds
+                            val nextError = kmState.error?.message
+                            var changed = false
                             _state.update { current ->
-                                current.copy(
-                                    isPlaying = kmState.isPlaying,
-                                    isLoading = kmState.isBuffering || !readyNow,
-                                    positionMs = resolvedPositionMs,
-                                    durationMs = kmState.duration?.inWholeMilliseconds ?: current.durationMs,
-                                    error = kmState.error?.message ?: current.error,
-                                )
+                                val dur = nextDurationMs ?: current.durationMs
+                                val err = nextError ?: current.error
+                                val posChanged = (resolvedPositionMs / 1_000L) != (current.positionMs / 1_000L) ||
+                                    activePending != null
+                                if (current.isPlaying == kmState.isPlaying &&
+                                    current.isLoading == nextLoading &&
+                                    current.durationMs == dur &&
+                                    current.error == err &&
+                                    !posChanged
+                                ) {
+                                    current
+                                } else {
+                                    changed = true
+                                    current.copy(
+                                        isPlaying = kmState.isPlaying,
+                                        isLoading = nextLoading,
+                                        positionMs = resolvedPositionMs,
+                                        durationMs = dur,
+                                        error = err,
+                                    )
+                                }
                             }
-                            maybeUpdateNotification()
+                            if (changed) {
+                                maybeUpdateNotification()
+                            }
                         }
                     }
                     scope.launch {
@@ -255,7 +278,10 @@ class NativeAudioPlayer(
         val dur = _state.value.durationMs.milliseconds
 
         try {
-            session?.activate()
+            if (!notificationActivated) {
+                session?.activate()
+                notificationActivated = true
+            }
             session?.publish(
                 MediaSessionState(
                     item = NowPlayingItem(

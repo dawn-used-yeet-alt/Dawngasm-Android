@@ -23,7 +23,6 @@ kotlin {
             freeCompilerArgs += listOf(
                 "-Xoverride-konan-properties=cacheableTargets=",
                 "-Xbinary=gc=cms",
-                "-Xbinary=smallBinary=true",
                 "-Xbinary=latin1Strings=true",
             )
         }

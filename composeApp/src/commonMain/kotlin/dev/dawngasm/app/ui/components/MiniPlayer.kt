@@ -175,21 +175,8 @@ private fun MiniPlayerBody(
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 40.dp.toPx() }
 
-    val cornerRadius = animateDpAsState(
-        targetValue = if (isExpanded) Dimens.CardCornerRadiusLarge else Dimens.MiniPlayerHeight / 2,
-        animationSpec = spring(
-            dampingRatio = 0.6f,
-            stiffness = 900f,
-        ),
-        label = "miniPlayerCornerRadius",
-    )
-    val cardShape = remember(cornerRadius) {
-        RoundedCornerShape(
-            object : CornerSize {
-                override fun toPx(shapeSize: Size, density: Density): Float =
-                    with(density) { cornerRadius.value.toPx() }
-            },
-        )
+    val cardShape = remember(isExpanded) {
+        RoundedCornerShape(if (isExpanded) Dimens.CardCornerRadiusLarge else Dimens.MiniPlayerHeight / 2)
     }
 
     LaunchedEffect(track.id) {
@@ -249,7 +236,7 @@ private fun MiniPlayerBody(
         } else {
             null
         },
-        shadowElevation = if (style.isPrototype) 10.dp else Dimens.MiniPlayerElevation,
+        shadowElevation = if (style.isPrototype) 0.dp else 2.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -495,13 +482,8 @@ private fun MiniPlayerProgressButton(
     } else {
         0f
     }
-    val animatedFraction = animateFloatAsState(
-        targetValue = fraction,
-        animationSpec = if (fraction == 0f || isScrubbing) snap() else tween(durationMillis = 500, easing = LinearEasing),
-        label = "miniPlayerProgress",
-    )
     MorphingProgressIconButton(
-        progress = { if (isScrubbing) scrubFraction else animatedFraction.value },
+        progress = { if (isScrubbing) scrubFraction else fraction },
         indeterminate = isLoading,
         onClick = onTogglePlayPause,
         enabled = true,

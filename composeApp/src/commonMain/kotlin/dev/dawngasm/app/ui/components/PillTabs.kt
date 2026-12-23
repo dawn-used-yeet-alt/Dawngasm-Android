@@ -66,15 +66,6 @@ fun PillTabs(
         animationSpec = tween(180),
         label = "pillTabsBg",
     )
-    val shadowElevation by animateDpAsState(
-        targetValue = when {
-            !style.isPrototype -> 0.dp
-            isScrolled -> 10.dp
-            else -> 4.dp
-        },
-        animationSpec = tween(180),
-        label = "pillTabsElevation",
-    )
 
     Surface(
         modifier = modifier
@@ -89,7 +80,7 @@ fun PillTabs(
             null
         },
         tonalElevation = 0.dp,
-        shadowElevation = shadowElevation,
+        shadowElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier

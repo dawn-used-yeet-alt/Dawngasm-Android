@@ -44,8 +44,8 @@ internal expect fun configurePlatformEnvironment()
 
 private fun configureNativeRuntime() {
     GC.autotune = true
-    GC.targetHeapUtilization = 0.75
-    GC.heapTriggerCoefficient = 0.75
+    GC.targetHeapUtilization = 0.5
+    GC.heapTriggerCoefficient = 0.85
     configurePlatformEnvironment()
 }
 

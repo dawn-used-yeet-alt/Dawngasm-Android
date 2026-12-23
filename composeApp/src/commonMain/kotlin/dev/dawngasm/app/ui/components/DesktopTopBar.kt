@@ -129,24 +129,16 @@ private fun DesktopNavItem(
     testTag: String,
 ) {
     val style = LocalDawngasmVisualStyle.current
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            !selected -> Color.Transparent
-            style.isPrototype -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-        },
-        animationSpec = tween(180),
-        label = "desktopNavContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(180),
-        label = "desktopNavContent",
-    )
+    val containerColor = when {
+        !selected -> Color.Transparent
+        style.isPrototype -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Row(
         modifier = Modifier
