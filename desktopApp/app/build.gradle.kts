@@ -69,7 +69,7 @@ composeNativeApplication {
     applicationName.set("Dawngasm")
     packageName.set("dev.dawngasm")
     executableName.set("Dawngasm")
-    packageVersion.set("2.3.0")
+    packageVersion.set("2.4.0")
     description.set("Audio browser and player for soundgasm, whyp, and audiochan")
     vendor.set("Dawngasm")
     categories.set(listOf("AudioVideo", "Audio", "Player"))
