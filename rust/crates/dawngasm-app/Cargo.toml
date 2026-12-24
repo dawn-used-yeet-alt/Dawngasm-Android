@@ -49,7 +49,3 @@ name = "android.permission.ACCESS_NETWORK_STATE"
 [package.metadata.android.application]
 label = "Dawngasm"
 
-[package.metadata.android.signing.release]
-path = "dawngasm-release.keystore"
-keystore_password = "dawngasm-ci-keystore"
-

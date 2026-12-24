@@ -83,16 +83,70 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-apk
-      - name: Generate CI signing keystore
+      - name: Configure release signing key
         working-directory: rust/crates/dawngasm-app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DAWNGASM_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.DAWNGASM_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DAWNGASM_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.DAWNGASM_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore dawngasm-release.keystore \
-            -storepass dawngasm-ci-keystore -keypass dawngasm-ci-keystore \
-            -alias dawngasm -keyalg RSA -keysize 2048 -validity 3650 \
-            -dname "CN=Dawngasm CI,O=Dawngasm,C=US"
+          python3 - <<'PY'
+          import base64, json, os, pathlib, subprocess
+
+          b64 = os.environ.get("KEYSTORE_BASE64", "").strip()
+          pw = os.environ.get("KEYSTORE_PASSWORD", "")
+          alias = os.environ.get("KEY_ALIAS", "")
+          key_pw = os.environ.get("KEY_PASSWORD", "")
+          ks_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "dawngasm-release.jks"
+
+          if b64 and pw:
+              ks_path.write_bytes(base64.b64decode(b64))
+              print("Using repository release keystore from secrets.")
+          else:
+              print("::warning::DAWNGASM_KEYSTORE_BASE64 missing; generating ephemeral CI keystore.")
+              pw = "dawngasm-ci-keystore"
+              key_pw = pw
+              alias = "dawngasm"
+              subprocess.check_call([
+                  "keytool", "-genkeypair", "-keystore", str(ks_path),
+                  "-storepass", pw, "-keypass", key_pw,
+                  "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                  "-validity", "3650", "-dname", "CN=Dawngasm CI,O=Dawngasm,C=US",
+              ])
+
+          # Append signing table at CI time (never committed).
+          cargo_toml = pathlib.Path("Cargo.toml")
+          block = "\n[package.metadata.android.signing.release]\n"
+          block += f"path = {json.dumps(str(ks_path))}\n"
+          block += f"keystore_password = {json.dumps(pw)}\n"
+          if alias and alias != "androiddebugkey":
+              # cargo-apk uses key_alias via env/apksigner; keep keystore_password for cargo-apk.
+              pass
+          with cargo_toml.open("a", encoding="utf-8") as f:
+              f.write(block)
+          PY
       - name: Build Android APK
         working-directory: rust
         run: cargo apk build --release -p dawngasm-app --lib --features hardware-audio
+      - name: Re-sign APK with repository key alias if provided
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.DAWNGASM_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DAWNGASM_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.DAWNGASM_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+            if [ -n "$APKSIGNER" ]; then
+              "$APKSIGNER" sign \
+                --ks "$RUNNER_TEMP/dawngasm-release.jks" \
+                --ks-pass "env:KEYSTORE_PASSWORD" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --key-pass "env:KEY_PASSWORD" \
+                rust/target/release/apk/dawngasm.apk
+              "$APKSIGNER" verify --print-certs rust/target/release/apk/dawngasm.apk
+            fi
+          fi
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
