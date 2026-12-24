@@ -27,18 +27,35 @@ fun SearchFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "searchFabScale",
+    )
+
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier
             .size(Dimens.FabSize)
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .testTag("search_fab"),
         shape = CircleShape,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 4.dp,
+            defaultElevation = 6.dp,
+            pressedElevation = 10.dp,
         ),
+        interactionSource = interaction,
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,

@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -129,22 +130,30 @@ private fun DesktopNavItem(
     testTag: String,
 ) {
     val style = LocalDawngasmVisualStyle.current
-    val containerColor = when {
-        !selected -> Color.Transparent
-        style.isPrototype -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val containerColor = animateColorAsState(
+        targetValue = when {
+            !selected -> Color.Transparent
+            style.isPrototype -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        },
+        animationSpec = tween(180),
+        label = "desktopNavContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(180),
+        label = "desktopNavContent",
+    )
 
     Row(
         modifier = Modifier
             .height(Dimens.DesktopNavItemHeight)
             .clip(CircleShape)
-            .background(containerColor)
+            .drawBehind { drawRect(containerColor.value) }
             .then(
                 if (style.isPrototype && selected) {
                     Modifier.border(1.dp, style.navActiveIndicatorBorder, CircleShape)

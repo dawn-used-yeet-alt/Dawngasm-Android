@@ -657,7 +657,7 @@ private fun DesktopSearchPanel(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = if (style.isPrototype) BorderStroke(1.dp, style.borderSubtle) else null,
-            shadowElevation = 0.dp,
+            shadowElevation = 24.dp,
         ) {
             content()
         }
@@ -672,13 +672,59 @@ private fun ExpressiveSuggestionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isAppeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val staggerDelay = (index * 28L).coerceAtMost(140L)
+        if (staggerDelay > 0L) {
+            delay(staggerDelay)
+        }
+        isAppeared = true
+    }
+
+    val enterScale = animateFloatAsState(
+        targetValue = if (isAppeared) 1f else 0.65f,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = 750f,
+        ),
+        label = "pillEnterScale",
+    )
+
+    val enterAlpha = animateFloatAsState(
+        targetValue = if (isAppeared) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 150,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "pillEnterAlpha",
+    )
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.6f,
+            stiffness = 900f,
+        ),
+        label = "pillPressScale",
+    )
+
     val style = LocalDawngasmVisualStyle.current
     val haptic = LocalHapticFeedback.current
 
     Surface(
         modifier = modifier
+            .graphicsLayer {
+                val totalScale = enterScale.value * pressScale.value
+                scaleX = totalScale
+                scaleY = totalScale
+                alpha = enterAlpha.value
+            }
             .clip(CircleShape)
             .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
                 role = Role.Button,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

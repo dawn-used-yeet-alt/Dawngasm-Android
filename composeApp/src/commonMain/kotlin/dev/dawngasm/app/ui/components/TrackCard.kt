@@ -90,6 +90,32 @@ fun TrackCard(
     val style = LocalDawngasmVisualStyle.current
     var isExpanded by remember(track.id) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "cardPressScale",
+    )
+    val heartScale = animateFloatAsState(
+        targetValue = if (isSaved) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "heartScale",
+    )
+    val expandProgress = animateFloatAsState(
+        targetValue = if (isExpanded) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "trackCardExpandProgress",
+    )
 
     val shape = ExpressiveCardShapes.forPosition(cardPosition)
     val cardBorder = remember(style, isPlaying) {
@@ -106,8 +132,21 @@ fun TrackCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.6f,
+                    stiffness = 900f,
+                ),
+            )
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(shape)
             .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
                 role = Role.Button,
                 onClickLabel = "Play ${track.title}",
                 onLongClickLabel = if (isExpanded) "Collapse title" else "Expand title",
@@ -220,8 +259,10 @@ fun TrackCard(
 
             TrackCardActions(
                 isExpanded = isExpanded,
+                expandProgress = expandProgress,
                 showSaveAction = showSaveAction,
                 isSaved = isSaved,
+                heartScale = heartScale,
                 onToggleSave = onToggleSave,
                 isDownloaded = isDownloaded,
                 isDownloading = isDownloading,
@@ -237,8 +278,10 @@ fun TrackCard(
 @Composable
 private fun TrackCardActions(
     isExpanded: Boolean,
+    expandProgress: State<Float>,
     showSaveAction: Boolean,
     isSaved: Boolean,
+    heartScale: State<Float>,
     onToggleSave: () -> Unit,
     isDownloaded: Boolean,
     isDownloading: Boolean,
@@ -247,21 +290,20 @@ private fun TrackCardActions(
     onSimilarClick: () -> Unit,
     trackId: String,
 ) {
+    val clampedProgress = expandProgress.value.coerceIn(0f, 1f)
     val buttonSize = 48.dp
     val alwaysShowSimilar = showSimilarAction
-    val expanded = !alwaysShowSimilar && isExpanded
 
     val containerWidth = when {
         alwaysShowSimilar -> buttonSize * (1 + (if (showSaveAction) 1 else 0) + 1)
-        showSaveAction && !expanded -> buttonSize * 2
+        showSaveAction -> buttonSize * (2f - clampedProgress)
         else -> buttonSize
     }
 
     val containerHeight = when {
         alwaysShowSimilar -> buttonSize
-        showSaveAction && expanded -> buttonSize * 3
-        expanded -> buttonSize * 2
-        else -> buttonSize
+        showSaveAction -> buttonSize * (1f + 2f * clampedProgress)
+        else -> buttonSize * (1f + clampedProgress)
     }
 
     Box(
@@ -270,6 +312,7 @@ private fun TrackCardActions(
         if (showSaveAction) {
             SaveActionButton(
                 isSaved = isSaved,
+                heartScale = heartScale,
                 onToggleSave = onToggleSave,
                 trackId = trackId,
                 modifier = Modifier
@@ -280,11 +323,13 @@ private fun TrackCardActions(
 
         val downloadOffsetX = when {
             alwaysShowSimilar -> if (showSaveAction) buttonSize else 0.dp
-            showSaveAction && !expanded -> buttonSize
+            showSaveAction -> buttonSize * (1f - clampedProgress)
             else -> 0.dp
         }
-        val downloadOffsetY = if (!alwaysShowSimilar && showSaveAction && expanded) {
-            buttonSize
+        val downloadOffsetY = if (alwaysShowSimilar) {
+            0.dp
+        } else if (showSaveAction) {
+            buttonSize * clampedProgress
         } else {
             0.dp
         }
@@ -299,22 +344,31 @@ private fun TrackCardActions(
                 .size(buttonSize),
         )
 
-        if (alwaysShowSimilar || expanded) {
-            val similarOffsetX = if (alwaysShowSimilar) {
-                buttonSize * (if (showSaveAction) 2 else 1)
-            } else {
-                0.dp
-            }
-            val similarOffsetY = when {
-                alwaysShowSimilar -> 0.dp
-                showSaveAction -> buttonSize * 2
-                else -> buttonSize
-            }
+        val similarOffsetX = if (alwaysShowSimilar) {
+            buttonSize * (if (showSaveAction) 2 else 1)
+        } else {
+            0.dp
+        }
+        val similarOffsetY = when {
+            alwaysShowSimilar -> 0.dp
+            showSaveAction -> buttonSize * (1f + clampedProgress)
+            else -> buttonSize * clampedProgress
+        }
+        if (alwaysShowSimilar || clampedProgress > 0.01f) {
             IconButton(
                 onClick = onSimilarClick,
+                enabled = alwaysShowSimilar || (isExpanded && clampedProgress > 0.7f),
                 modifier = Modifier
                     .offset(x = similarOffsetX, y = similarOffsetY)
                     .size(buttonSize)
+                    .graphicsLayer {
+                        val p = expandProgress.value.coerceIn(0f, 1f)
+                        val a = if (alwaysShowSimilar) 1f else p
+                        val s = if (alwaysShowSimilar) 1f else 0.5f + 0.5f * p
+                        alpha = a
+                        scaleX = s
+                        scaleY = s
+                    }
                     .testTag("similar_track_$trackId"),
             ) {
                 Icon(
@@ -330,15 +384,20 @@ private fun TrackCardActions(
 @Composable
 private fun SaveActionButton(
     isSaved: Boolean,
+    heartScale: State<Float>,
     onToggleSave: () -> Unit,
     trackId: String,
     modifier: Modifier = Modifier,
 ) {
-    val heartTint = if (isSaved) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val heartTint by animateColorAsState(
+        targetValue = if (isSaved) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(160),
+        label = "heartTint",
+    )
     IconButton(
         onClick = onToggleSave,
         modifier = modifier.testTag("save_track_$trackId"),
@@ -351,6 +410,11 @@ private fun SaveActionButton(
             },
             contentDescription = if (isSaved) "Saved" else "Save",
             tint = heartTint,
+            modifier = Modifier.graphicsLayer {
+                val s = heartScale.value
+                scaleX = s
+                scaleY = s
+            },
         )
     }
 }
@@ -363,11 +427,15 @@ private fun DownloadActionButton(
     trackId: String,
     modifier: Modifier = Modifier,
 ) {
-    val downloadTint = if (isDownloaded || isDownloading) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val downloadTint by animateColorAsState(
+        targetValue = if (isDownloaded || isDownloading) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(160),
+        label = "downloadTint",
+    )
     IconButton(
         onClick = onToggleDownload,
         enabled = !isDownloading,

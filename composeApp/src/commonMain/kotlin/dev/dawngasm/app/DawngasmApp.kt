@@ -95,8 +95,32 @@ private const val SEEK_STEP_MS = 10_000L
  * the tab order it lives on, with a springy scale so the change reads as a
  * deliberate move instead of a plain cross-fade.
  */
-private fun AnimatedContentTransitionScope<NavigationTab>.tabTransition(): ContentTransform =
-    fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+private fun AnimatedContentTransitionScope<NavigationTab>.tabTransition(): ContentTransform {
+    val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+    return (
+        fadeIn(tween(240)) +
+            scaleIn(
+                initialScale = 0.965f,
+                animationSpec = spring(
+                    dampingRatio = 0.6f,
+                    stiffness = 420f,
+                ),
+            ) +
+            slideInHorizontally(
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = 420f,
+                ),
+            ) { width -> direction * width / 14 }
+        ) togetherWith (
+        fadeOut(tween(150)) +
+            scaleOut(
+                targetScale = 1.015f,
+                animationSpec = tween(200),
+            ) +
+            slideOutHorizontally(tween(210)) { width -> -direction * width / 22 }
+        )
+}
 
 @Composable
 fun DawngasmApp(
@@ -128,11 +152,18 @@ fun DawngasmApp(
         }
     }
 
-    val bottomInset = when {
-        !playerVisible -> 0.dp
-        isPlayerExpanded -> Dimens.MiniPlayerExpandedHeight + Dimens.MiniPlayerBottomMargin * 2
-        else -> Dimens.MiniPlayerHeight + Dimens.MiniPlayerBottomMargin * 2
-    }
+    val bottomInset by animateDpAsState(
+        targetValue = when {
+            !playerVisible -> 0.dp
+            isPlayerExpanded -> Dimens.MiniPlayerExpandedHeight + Dimens.MiniPlayerBottomMargin * 2
+            else -> Dimens.MiniPlayerHeight + Dimens.MiniPlayerBottomMargin * 2
+        },
+        animationSpec = spring(
+            dampingRatio = 0.6f,
+            stiffness = 900f,
+        ),
+        label = "miniPlayerInset",
+    )
 
     LaunchedEffect(messages) {
         messages.collect { message ->
@@ -420,7 +451,37 @@ fun DawngasmApp(
         AnimatedContent(
             targetState = useDesktopShell,
             transitionSpec = {
-                fadeIn(tween(110)) togetherWith fadeOut(tween(80))
+                val enteringDesktop = targetState
+                // Desktop settles down from above; the phone layout rises up
+                // from the bottom. A bouncy scale gives the reflow weight.
+                val enterSlide = if (enteringDesktop) -1f / 9f else 1f / 9f
+                val exitSlide = if (enteringDesktop) 1f / 26f else -1f / 26f
+                val enterScale = if (enteringDesktop) 0.92f else 0.95f
+                val exitScale = if (enteringDesktop) 1.04f else 0.95f
+                (fadeIn(tween(220)) +
+                    scaleIn(
+                        initialScale = enterScale,
+                        animationSpec = spring(
+                            dampingRatio = 0.6f,
+                            stiffness = 380f,
+                        ),
+                    ) +
+                    slideInVertically(
+                        animationSpec = spring(
+                            dampingRatio = 0.72f,
+                            stiffness = 360f,
+                        ),
+                    ) { height -> (height * enterSlide).toInt() }
+                    ) togetherWith (
+                    fadeOut(tween(160)) +
+                        scaleOut(
+                            targetScale = exitScale,
+                            animationSpec = tween(240),
+                        ) +
+                        slideOutVertically(tween(220)) { height ->
+                            (height * exitSlide).toInt()
+                        }
+                    )
             },
             label = "shellLayoutTransition",
             modifier = Modifier.fillMaxSize(),
@@ -443,7 +504,25 @@ fun DawngasmApp(
                             AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
-                                    fadeIn(tween(100)) togetherWith fadeOut(tween(70))
+                                    val direction =
+                                        if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                    (fadeIn(tween(200)) +
+                                        scaleIn(
+                                            initialScale = 0.96f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.7f,
+                                                stiffness = 500f,
+                                            ),
+                                        ) +
+                                        slideInHorizontally(tween(260)) { width ->
+                                            direction * width / 20
+                                        }
+                                        ) togetherWith (
+                                        fadeOut(tween(120)) +
+                                            slideOutHorizontally(tween(180)) { width ->
+                                                -direction * width / 28
+                                            }
+                                        )
                                 },
                                 label = "desktopTopBarLeading",
                             ) { tab ->

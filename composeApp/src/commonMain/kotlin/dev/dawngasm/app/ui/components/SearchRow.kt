@@ -62,6 +62,15 @@ fun SearchRow(
         animationSpec = tween(180),
         label = "searchRowBg",
     )
+    val shadowElevation by animateDpAsState(
+        targetValue = when {
+            !style.isPrototype -> 0.dp
+            isScrolled -> 8.dp
+            else -> 4.dp
+        },
+        animationSpec = tween(180),
+        label = "searchRowElevation",
+    )
 
     Surface(
         modifier = modifier
@@ -79,7 +88,7 @@ fun SearchRow(
             null
         },
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = shadowElevation,
     ) {
         Row(
             modifier = Modifier
