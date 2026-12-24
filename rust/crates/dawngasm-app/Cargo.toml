@@ -1,0 +1,31 @@
+[package]
+name = "dawngasm-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform GPU-accelerated Dawngasm UI in Rust (egui/eframe + wgpu) matching the exact Material 3 Expressive & Saikou UI and spring animations."
+
+[lib]
+name = "dawngasm_app"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "dawngasm"
+path = "src/main.rs"
+
+[features]
+default = []
+hardware-audio = ["dawngasm-audio/hardware"]
+
+[dependencies]
+dawngasm-core = { path = "../dawngasm-core" }
+dawngasm-audio = { path = "../dawngasm-audio" }
+egui.workspace = true
+eframe.workspace = true
+log.workspace = true
+env_logger.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30", features = ["android-native-activity"] }

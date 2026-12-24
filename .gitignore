@@ -1,0 +1,59 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+.gradle-cache/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin
+.kotlin/
+.konan/
+*.class
+
+# Rust / native clearance helper build output
+desktopApp/native/clearance-helper/target/
+
+# Local distribution artifacts
+*.AppImage
+*.dmg
+
+# Generated hotaudio artifacts (built by the Gradle tasks / CI cache)
+app/src/main/java/net/hotaudio/extractor/hotaudio_ffi.kt
+app/src/main/java/net/hotaudio/extractor/.hotaudio-bindings-ref
+app/src/main/jniLibs/
+iosApp/Frameworks/
+iosApp/iosApp/Hotaudio.swift
+
+# Signing material — never commit these
+*.jks
+*.keystore
+release.jks
+keystore.properties
+signing.properties
+
+# Xcode
+DerivedData/
+*.xcuserstate
+**/xcuserdata/
+**/.swiftpm/
+
+# Logs and OS junk
+*.log
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.*
+build-apks/
+
+# Rust build artifacts
+rust/target/

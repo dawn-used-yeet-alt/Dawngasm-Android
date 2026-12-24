@@ -1,0 +1,20 @@
+[package]
+name = "dawngasm-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform native audio engine for Dawngasm (Windows, Linux, macOS, iOS, Android)."
+
+[features]
+default = []
+# Enable real hardware audio output via rodio/cpal + symphonia decoding.
+# Disabled in default workspace builds so headless CI/containers without
+# ALSA/CoreAudio dev headers compile cleanly.
+hardware = ["dep:rodio", "dep:ureq"]
+
+[dependencies]
+dawngasm-core = { path = "../dawngasm-core" }
+thiserror.workspace = true
+log.workspace = true
+rodio = { version = "0.20", optional = true, default-features = false, features = ["symphonia-all"] }
+ureq = { workspace = true, optional = true }

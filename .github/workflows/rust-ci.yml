@@ -1,0 +1,104 @@
+name: Rust Rewrite CI
+
+on:
+  push:
+    branches: [rust-rewrite, main]
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust-ci.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust-ci.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-desktop:
+    name: Build & Test (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux x64
+            artifact: dawngasm-linux-x64
+            bin: rust/target/release/dawngasm
+          - os: macos-latest
+            label: macOS arm64
+            artifact: dawngasm-macos-arm64
+            bin: rust/target/release/dawngasm
+          - os: windows-latest
+            label: Windows x64
+            artifact: dawngasm-windows-x64
+            bin: rust/target/release/dawngasm.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev pkg-config
+      - name: Run workspace tests
+        working-directory: rust
+        run: cargo test --workspace
+      - name: Build release binary with native hardware audio
+        working-directory: rust
+        run: cargo build --release -p dawngasm-app --bin dawngasm --features hardware-audio
+      - name: Upload ${{ matrix.label }} binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bin }}
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+      - name: Build Android native library (.so)
+        working-directory: rust
+        run: cargo ndk -t arm64-v8a -o out/android build --release -p dawngasm-app --lib --features hardware-audio
+      - name: Upload Android library
+        uses: actions/upload-artifact@v4
+        with:
+          name: dawngasm-android-arm64
+          path: rust/out/android/arm64-v8a/libdawngasm_app.so
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS (aarch64-apple-ios)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Build iOS staticlib (.a)
+        working-directory: rust
+        run: cargo build --release --target aarch64-apple-ios -p dawngasm-app --lib --features hardware-audio
+      - name: Upload iOS staticlib
+        uses: actions/upload-artifact@v4
+        with:
+          name: dawngasm-ios-arm64
+          path: rust/target/aarch64-apple-ios/release/libdawngasm_app.a
+          if-no-files-found: error
