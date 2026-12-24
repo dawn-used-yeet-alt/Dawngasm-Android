@@ -38,6 +38,9 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     log::info!("Starting Dawngasm on Android");
 
     let mut options = eframe::NativeOptions {
+        persistence_path: app
+            .internal_data_path()
+            .map(|p| p.join("eframe_state.ron")),
         android_app: Some(app),
         ..Default::default()
     };

@@ -128,6 +128,8 @@ jobs:
           PY
       - name: Build Android APK
         working-directory: rust
+        env:
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         run: cargo apk build --release -p dawngasm-app --lib --features hardware-audio
       - name: Re-sign APK with repository key alias if provided
         env:
