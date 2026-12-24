@@ -12,8 +12,16 @@ on:
       - ".github/workflows/rust-ci.yml"
   workflow_dispatch:
 
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Fast CI release builds: thin LTO + parallel codegen units (cuts link time ~3-5x).
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
 
 jobs:
   build-desktop:
@@ -41,17 +49,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
+          save-if: true
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev pkg-config
-      - name: Run workspace tests
+          sudo apt-get install -y --no-install-recommends libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev pkg-config
+      - name: Build & test release workspace (single compile)
         working-directory: rust
-        run: cargo test --workspace
-      - name: Build release binary with native hardware audio
-        working-directory: rust
-        run: cargo build --release -p dawngasm-app --bin dawngasm --features hardware-audio
+        run: |
+          cargo test --release --workspace
+          cargo build --release -p dawngasm-app --bin dawngasm --features hardware-audio
       - name: Upload ${{ matrix.label }} binary
         uses: actions/upload-artifact@v4
         with:
@@ -60,7 +68,7 @@ jobs:
           if-no-files-found: error
 
   build-android:
-    name: Build Android (arm64-v8a)
+    name: Build Android APK (arm64-v8a)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,16 +78,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk
-      - name: Build Android native library (.so)
+          save-if: true
+      - name: Install prebuilt cargo-apk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-apk
+      - name: Build Android APK
         working-directory: rust
-        run: cargo ndk -t arm64-v8a -o out/android build --release -p dawngasm-app --lib --features hardware-audio
-      - name: Upload Android library
+        run: cargo apk build --release -p dawngasm-app --lib --features hardware-audio
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: dawngasm-android-arm64
-          path: rust/out/android/arm64-v8a/libdawngasm_app.so
+          name: dawngasm-android-arm64-apk
+          path: rust/target/release/apk/dawngasm.apk
           if-no-files-found: error
 
   build-ios:
@@ -93,6 +104,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
+          save-if: true
       - name: Build iOS staticlib (.a)
         working-directory: rust
         run: cargo build --release --target aarch64-apple-ios -p dawngasm-app --lib --features hardware-audio
