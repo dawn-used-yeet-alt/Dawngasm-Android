@@ -27,13 +27,36 @@ pub fn run_desktop() -> eframe::Result<()> {
 #[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: winit::platform::android::activity::AndroidApp) {
-    let options = eframe::NativeOptions {
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_tag("Dawngasm"),
+    );
+    std::panic::set_hook(Box::new(|info| {
+        log::error!("Dawngasm panic: {info}");
+    }));
+    log::info!("Starting Dawngasm on Android");
+
+    let mut options = eframe::NativeOptions {
         android_app: Some(app),
         ..Default::default()
     };
-    let _ = eframe::run_native(
+    options.renderer = eframe::Renderer::Wgpu;
+    options.wgpu_options.wgpu_setup = eframe::egui_wgpu::WgpuSetup::CreateNew(
+        eframe::egui_wgpu::WgpuSetupCreateNew {
+            instance_descriptor: eframe::wgpu::InstanceDescriptor {
+                backends: eframe::wgpu::Backends::PRIMARY | eframe::wgpu::Backends::GL,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+
+    if let Err(err) = eframe::run_native(
         "Dawngasm",
         options,
         Box::new(|cc| Ok(Box::new(DawngasmApp::new(cc)))),
-    );
+    ) {
+        log::error!("eframe::run_native failed: {err}");
+    }
 }

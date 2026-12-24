@@ -51,18 +51,6 @@ impl Default for NativeAudioEngine {
 
 impl NativeAudioEngine {
     pub fn new() -> Self {
-        #[cfg(feature = "hardware")]
-        let (_stream, sink) = match rodio::OutputStream::try_default() {
-            Ok((stream, handle)) => {
-                let s = rodio::Sink::try_new(&handle).ok();
-                (Some(stream), s)
-            }
-            Err(e) => {
-                log::warn!("Audio output device unavailable: {e}");
-                (None, None)
-            }
-        };
-
         Self {
             current_track: None,
             is_playing: false,
@@ -72,9 +60,28 @@ impl NativeAudioEngine {
             last_tick: Instant::now(),
             volume: 1.0,
             #[cfg(feature = "hardware")]
-            _stream,
+            _stream: None,
             #[cfg(feature = "hardware")]
-            sink,
+            sink: None,
+        }
+    }
+
+    #[cfg(feature = "hardware")]
+    fn ensure_output(&mut self) {
+        if self.sink.is_some() {
+            return;
+        }
+        match std::panic::catch_unwind(rodio::OutputStream::try_default) {
+            Ok(Ok((stream, handle))) => {
+                self.sink = rodio::Sink::try_new(&handle).ok();
+                self._stream = Some(stream);
+            }
+            Ok(Err(e)) => {
+                log::warn!("Audio output device unavailable: {e}");
+            }
+            Err(_) => {
+                log::error!("Audio output initialization panicked; continuing without hardware audio");
+            }
         }
     }
 
@@ -98,10 +105,13 @@ impl NativeAudioEngine {
         self.last_tick = Instant::now();
 
         #[cfg(feature = "hardware")]
-        if let Some(ref sink) = self.sink {
-            sink.stop();
-            sink.set_volume(self.volume);
-            sink.play();
+        {
+            self.ensure_output();
+            if let Some(ref sink) = self.sink {
+                sink.stop();
+                sink.set_volume(self.volume);
+                sink.play();
+            }
         }
         Ok(())
     }
@@ -143,6 +153,7 @@ impl NativeAudioEngine {
             if let Some(dur) = source.total_duration() {
                 self.duration_ms = dur.as_millis() as i64;
             }
+            self.ensure_output();
             if let Some(ref sink) = self.sink {
                 sink.stop();
                 sink.append(source);
