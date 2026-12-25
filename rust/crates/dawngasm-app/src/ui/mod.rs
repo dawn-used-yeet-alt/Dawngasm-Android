@@ -105,6 +105,9 @@ impl DawngasmApp {
             state.downloads = prefs.downloads.clone();
         }
 
+        crate::theme::install_fonts(&cc.egui_ctx);
+        crate::icons::ensure_icon_atlas(&cc.egui_ctx);
+
         let dark_mode = cc
             .egui_ctx
             .system_theme()
@@ -713,6 +716,8 @@ impl DawngasmApp {
         let clip_rect = ui.clip_rect().expand2(vec2(0.0, 120.0));
         let est_h = 84.0;
         let row_w = ui.available_width().max(260.0);
+        // Zero egui's default item_spacing.y so CARD_CONNECTED_GAP (3dp) isn't doubled to 6dp.
+        ui.spacing_mut().item_spacing.y = 0.0;
         for (i, track) in filtered.iter().enumerate() {
             let next_top = ui.cursor().top();
             let est_rect = Rect::from_min_size(pos2(ui.cursor().left(), next_top), vec2(row_w, est_h));
@@ -1005,16 +1010,22 @@ impl eframe::App for DawngasmApp {
                                             ui.add_space(8.0);
                                         }
                                         if self.state.is_loading && self.state.tracks.is_empty() {
-                                            ui.add_space(24.0);
-                                            ui.vertical_centered(|ui| {
-                                                ui.spinner();
-                                                ui.add_space(8.0);
-                                                ui.label(
-                                                    egui::RichText::new("Loading feed...")
-                                                        .font(TypeScale::body_medium())
-                                                        .color(style.colors.on_surface_variant),
+                                            let t = ui.input(|i| i.time) as f32;
+                                            let phase = (t / 1.8) % 1.0;
+                                            ui.spacing_mut().item_spacing.y = 0.0;
+                                            let skel_count = 6usize;
+                                            for i in 0..skel_count {
+                                                track_card::track_skeleton(
+                                                    ui,
+                                                    &style,
+                                                    CardGroupPosition::for_index(i, skel_count),
+                                                    phase,
                                                 );
-                                            });
+                                                if i + 1 < skel_count {
+                                                    ui.add_space(Dimens::CARD_CONNECTED_GAP);
+                                                }
+                                            }
+                                            ui.ctx().request_repaint();
                                         } else if self.state.tracks.is_empty() && self.state.error.is_some() {
                                             ui.add_space(28.0);
                                             ui.vertical_centered(|ui| {

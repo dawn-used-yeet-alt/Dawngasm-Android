@@ -1,14 +1,15 @@
 //! Exact Rust port of `TrackCard.kt` with Material 3 Expressive grouped card
 //! corners, press-scale spring (`0.985`), heart-bounce spring (`1.12`),
-//! expandable titles, Saikou `#FF007F` playing border + colored bracketed tags,
-//! and morphing download progress button.
+//! diagonal action-column expand morph (`Save` / `Download` / `Hub`),
+//! Saikou `#FF007F` playing border + colored bracketed tags,
+//! morphing download progress button, and `TrackSkeleton` shimmer.
 
 use crate::anim::{SpringSpec, SpringValue};
 use crate::icons::{draw_icon, Icon};
 use crate::theme::{CardGroupPosition, Dimens, TypeScale, VisualStyle};
 use crate::ui::morphing_button::morphing_progress_icon_button;
 use dawngasm_core::{compact_score, relative_time, Track};
-use egui::{pos2, text::LayoutJob, vec2, Align2, Color32, Id, Rect, Sense, Stroke, TextFormat, Ui};
+use egui::{pos2, text::LayoutJob, vec2, Color32, CornerRadius, Id, Rect, Sense, Stroke, TextFormat, Ui};
 
 pub struct TrackCardAction {
     pub clicked: bool,
@@ -37,27 +38,59 @@ pub fn track_card(
     let scale_id = Id::new(("track_scale", &track.id));
     let heart_id = Id::new(("track_heart", &track.id));
     let expand_id = Id::new(("track_expand", &track.id));
+    let expand_anim_id = Id::new(("track_expand_anim", &track.id));
 
     let is_expanded: bool = ui.ctx().data_mut(|d| *d.get_temp_mut_or(expand_id, false));
+    let expand_target = if is_expanded { 1.0 } else { 0.0 };
+    let mut expand_anim: SpringValue = ui
+        .ctx()
+        .data_mut(|d| d.get_temp(expand_anim_id))
+        .unwrap_or_else(|| SpringValue::new(expand_target));
+    if expand_anim.value != expand_target || expand_anim.velocity != 0.0 {
+        if expand_anim.animate_to(expand_target, SpringSpec::LOW_BOUNCY_MED_LOW, dt) {
+            ui.ctx().request_repaint();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(expand_anim_id, expand_anim));
+    }
+    let clamped_p = expand_anim.value.clamp(0.0, 1.0);
+
+    // Exact button dimensions & diagonal morph from `TrackCard.kt` lines 294-356.
+    let btn_size = 48.0_f32;
+    let always_show_similar = show_similar_action;
+    let actions_w = if always_show_similar {
+        btn_size * (1.0 + if show_save_action { 1.0 } else { 0.0 } + 1.0)
+    } else if show_save_action {
+        btn_size * (2.0 - clamped_p)
+    } else {
+        btn_size
+    };
+    let actions_h = if always_show_similar {
+        btn_size
+    } else if show_save_action {
+        btn_size * (1.0 + 2.0 * clamped_p)
+    } else {
+        btn_size * (1.0 + clamped_p)
+    };
+
     let avail_w = ui.available_width().max(260.0);
-    let actions_count = (if show_similar_action { 1 } else { 0 })
-        + (if show_save_action { 1 } else { 0 })
-        + 1;
-    let actions_w = actions_count as f32 * 44.0;
-    let text_w = (avail_w - Dimens::CARD_INNER_START_PADDING - Dimens::CARD_INNER_END_PADDING - actions_w - 8.0)
+    let text_w = (avail_w
+        - Dimens::CARD_INNER_START_PADDING
+        - Dimens::CARD_INNER_END_PADDING
+        - actions_w
+        - 4.0)
         .max(100.0);
 
     // Measure title galley with exact Saikou bracketed tag coloring.
-    let title_job = build_title_job(track, style, text_w, if is_expanded { 10 } else { 2 });
+    let title_job = build_title_job(track, style, text_w, if is_expanded { 20 } else { 2 });
     let title_galley = ui.painter().layout_job(title_job);
-    let meta_h = 18.0;
-    let expanded_extra_h = if is_expanded { 38.0 } else { 0.0 };
-    let content_h = (title_galley.size().y + 4.0 + meta_h + expanded_extra_h).max(46.0);
+    let meta_h = 16.0;
+    let text_col_h = title_galley.size().y + 3.0 + meta_h;
+    let content_h = text_col_h.max(actions_h);
     let card_h = content_h + Dimens::CARD_INNER_VERTICAL_PADDING * 2.0;
 
     let (rect, card_resp) = ui.allocate_exact_size(vec2(avail_w, card_h), Sense::click());
 
-    // Long-press (touch/mouse hold ≥ 420ms without scrolling) or right-click expands card.
+    // Long-press (touch/mouse hold >= 420ms without scrolling) or right-click toggles expand morph.
     let lp_time_id = Id::new(("track_lp_t", &track.id));
     let lp_fired_id = Id::new(("track_lp_done", &track.id));
     let now_time = ui.input(|i| i.time);
@@ -78,6 +111,7 @@ pub fn track_card(
                 d.insert_temp(lp_fired_id, true);
             });
             long_press_consumed = true;
+            ui.ctx().request_repaint();
         } else if !fired {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
         }
@@ -95,6 +129,7 @@ pub fn track_card(
         ui.ctx()
             .data_mut(|d| d.insert_temp(expand_id, !is_expanded));
         long_press_consumed = true;
+        ui.ctx().request_repaint();
     }
 
     let mut scale_anim: SpringValue = ui
@@ -147,26 +182,36 @@ pub fn track_card(
         } else {
             style.border_subtle
         };
-        painter.rect_stroke(draw_rect, rounding, Stroke::new(2.0_f32, border_col), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            draw_rect,
+            rounding,
+            Stroke::new(2.0_f32, border_col),
+            egui::StrokeKind::Inside,
+        );
     }
 
-    // Draw title + metadata.
+    // Draw title + metadata (aligned to top matching `verticalAlignment = Alignment.Top`).
     let text_x = draw_rect.left() + Dimens::CARD_INNER_START_PADDING;
     let text_y = draw_rect.top() + Dimens::CARD_INNER_VERTICAL_PADDING;
     painter.galley(pos2(text_x, text_y), title_galley.clone(), style.colors.on_surface);
 
     let age = relative_time(track.created_utc, now_seconds);
-    let meta_y = text_y + title_galley.size().y + 4.0 + meta_h * 0.5;
+    let meta_y = text_y + title_galley.size().y + 3.0 + meta_h * 0.5;
     let mut meta_job = LayoutJob::default();
     let author_color = if style.is_prototype {
         style.author_color
     } else {
         style.colors.on_surface_variant
     };
+    let author_font = if style.is_prototype {
+        TypeScale::body_small_medium()
+    } else {
+        TypeScale::body_small()
+    };
     meta_job.append(
         track.display_author(),
         0.0,
-        TextFormat::simple(TypeScale::body_small(), author_color),
+        TextFormat::simple(author_font, author_color),
     );
     if !age.is_empty() {
         meta_job.append(
@@ -189,7 +234,12 @@ pub fn track_card(
         style.colors.on_surface_variant,
     );
 
-    // Trailing actions aligned vertically centered.
+    // Trailing actions box positioned at top-right matching `TrackCard.kt`.
+    let actions_origin = pos2(
+        draw_rect.right() - Dimens::CARD_INNER_END_PADDING - actions_w,
+        draw_rect.top() + Dimens::CARD_INNER_VERTICAL_PADDING,
+    );
+
     let mut out = TrackCardAction {
         clicked: false,
         toggle_save: false,
@@ -197,66 +247,54 @@ pub fn track_card(
         similar: false,
     };
 
-    // Expanded action strip: Similar pill + Collapse hint (for mobile long-press discovery).
-    let mut expanded_btn_clicked = false;
-    if is_expanded {
-        let strip_y = meta_y + meta_h * 0.5 + 8.0;
-        let sim_pill = Rect::from_min_size(pos2(text_x, strip_y), vec2(102.0, 28.0));
-        let sim_pill_resp = ui.interact(sim_pill, Id::new((card_id, "exp_sim")), Sense::click());
-        ui.painter().rect_filled(
-            sim_pill,
-            egui::CornerRadius::same(14),
-            if sim_pill_resp.hovered() {
-                style.colors.primary_container
-            } else {
-                style.colors.secondary_container
-            },
-        );
+    // 1. Save / Heart button at (0, 0).
+    if show_save_action {
+        let heart_rect = Rect::from_min_size(actions_origin, vec2(btn_size, btn_size));
+        let h_resp = ui.interact(heart_rect, Id::new((card_id, "heart")), Sense::click());
+        let h_col = if is_saved {
+            style.colors.primary
+        } else {
+            style.colors.on_surface_variant
+        };
+        if h_resp.hovered() {
+            ui.painter().circle_filled(
+                heart_rect.center(),
+                20.0,
+                Color32::from_rgba_unmultiplied(h_col.r(), h_col.g(), h_col.b(), 24),
+            );
+        }
         draw_icon(
             ui.painter(),
-            Icon::Hub,
-            pos2(sim_pill.left() + 18.0, sim_pill.center().y),
-            15.0,
-            style.colors.on_secondary_container,
+            if is_saved {
+                Icon::HeartFilled
+            } else {
+                Icon::Heart
+            },
+            heart_rect.center(),
+            24.0 * heart_anim.value,
+            h_col,
         );
-        ui.painter().text(
-            pos2(sim_pill.left() + 33.0, sim_pill.center().y),
-            Align2::LEFT_CENTER,
-            "Similar",
-            TypeScale::label_medium(),
-            style.colors.on_secondary_container,
-        );
-        if sim_pill_resp.clicked() {
-            out.similar = true;
-            expanded_btn_clicked = true;
-        }
-        let col_pill = Rect::from_min_size(pos2(sim_pill.right() + 8.0, strip_y), vec2(78.0, 28.0));
-        let col_resp = ui.interact(col_pill, Id::new((card_id, "exp_col")), Sense::click());
-        ui.painter().rect_stroke(
-            col_pill,
-            egui::CornerRadius::same(14),
-            Stroke::new(1.0_f32, style.colors.outline_variant),
-            egui::StrokeKind::Inside,
-        );
-        ui.painter().text(
-            col_pill.center(),
-            Align2::CENTER_CENTER,
-            "Collapse",
-            TypeScale::label_medium(),
-            style.colors.on_surface_variant,
-        );
-        if col_resp.clicked() {
-            ui.ctx().data_mut(|d| d.insert_temp(expand_id, false));
-            expanded_btn_clicked = true;
+        if h_resp.clicked() {
+            out.toggle_save = true;
         }
     }
 
-    let mut cur_right = draw_rect.right() - Dimens::CARD_INNER_END_PADDING;
-    let btn_y = draw_rect.center().y;
-
-    // 1. Download button (MorphingProgressIconButton when active or downloaded).
-    cur_right -= 46.0;
-    let dl_rect = Rect::from_center_size(pos2(cur_right + 23.0, btn_y), vec2(46.0, 46.0));
+    // 2. Download button (diagonally slides from (btn_size, 0) -> (0, btn_size) on expand).
+    let dl_ox = if always_show_similar {
+        if show_save_action { btn_size } else { 0.0 }
+    } else if show_save_action {
+        btn_size * (1.0 - clamped_p)
+    } else {
+        0.0
+    };
+    let dl_oy = if always_show_similar {
+        0.0
+    } else if show_save_action {
+        btn_size * clamped_p
+    } else {
+        0.0
+    };
+    let dl_rect = Rect::from_min_size(actions_origin + vec2(dl_ox, dl_oy), vec2(btn_size, btn_size));
     let mut dl_child = ui.new_child(egui::UiBuilder::new().max_rect(dl_rect));
     let dl_resp = if is_downloading {
         morphing_progress_icon_button(
@@ -272,7 +310,9 @@ pub fn track_card(
             true,
         )
     } else {
-        let r = dl_child.allocate_exact_size(vec2(46.0, 46.0), Sense::click()).1;
+        let r = dl_child
+            .allocate_exact_size(vec2(btn_size, btn_size), Sense::click())
+            .1;
         let col = if is_downloaded {
             style.colors.primary
         } else {
@@ -281,7 +321,7 @@ pub fn track_card(
         if r.hovered() {
             ui.painter().circle_filled(
                 r.rect.center(),
-                19.0,
+                20.0,
                 Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 24),
             );
         }
@@ -293,7 +333,7 @@ pub fn track_card(
                 Icon::Download
             },
             r.rect.center(),
-            21.0,
+            24.0,
             col,
         );
         r
@@ -302,54 +342,40 @@ pub fn track_card(
         out.toggle_download = true;
     }
 
-    // 2. Save / Heart button with bounce spring.
-    if show_save_action {
-        cur_right -= 42.0;
-        let heart_rect = Rect::from_center_size(pos2(cur_right + 21.0, btn_y), vec2(40.0, 40.0));
-        let h_resp = ui.interact(heart_rect, Id::new((card_id, "heart")), Sense::click());
-        let h_col = if is_saved {
-            style.colors.primary
+    // 3. Similar (Hub) button — always visible on desktop, fades/scales in below Download on mobile long-press.
+    if always_show_similar || clamped_p > 0.01 {
+        let sim_ox = if always_show_similar {
+            btn_size * if show_save_action { 2.0 } else { 1.0 }
         } else {
-            style.colors.on_surface_variant
+            0.0
         };
-        if h_resp.hovered() {
-            ui.painter().circle_filled(
-                heart_rect.center(),
-                18.0,
-                Color32::from_rgba_unmultiplied(h_col.r(), h_col.g(), h_col.b(), 24),
-            );
-        }
-        draw_icon(
-            ui.painter(),
-            if is_saved {
-                Icon::HeartFilled
-            } else {
-                Icon::Heart
-            },
-            heart_rect.center(),
-            21.0 * heart_anim.value,
-            h_col,
-        );
-        if h_resp.clicked() {
-            out.toggle_save = true;
-        }
-    }
-
-    // 3. Similar button.
-    if show_similar_action {
-        cur_right -= 42.0;
-        let sim_rect = Rect::from_center_size(pos2(cur_right + 21.0, btn_y), vec2(40.0, 40.0));
-        let s_resp = ui.interact(sim_rect, Id::new((card_id, "sim")), Sense::click());
-        let s_col = style.colors.on_surface_variant;
-        if s_resp.hovered() {
+        let sim_oy = if always_show_similar {
+            0.0
+        } else if show_save_action {
+            btn_size * (1.0 + clamped_p)
+        } else {
+            btn_size * clamped_p
+        };
+        let sim_rect = Rect::from_min_size(actions_origin + vec2(sim_ox, sim_oy), vec2(btn_size, btn_size));
+        let alpha = if always_show_similar { 1.0 } else { clamped_p };
+        let scale = if always_show_similar { 1.0 } else { 0.5 + 0.5 * clamped_p };
+        let enabled = always_show_similar || (is_expanded && clamped_p > 0.7);
+        let s_resp = if enabled {
+            ui.interact(sim_rect, Id::new((card_id, "sim")), Sense::click())
+        } else {
+            ui.interact(sim_rect, Id::new((card_id, "sim_dis")), Sense::hover())
+        };
+        let base = style.colors.on_surface_variant;
+        let s_col = Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), (base.a() as f32 * alpha) as u8);
+        if enabled && s_resp.hovered() {
             ui.painter().circle_filled(
                 sim_rect.center(),
-                18.0,
-                Color32::from_rgba_unmultiplied(s_col.r(), s_col.g(), s_col.b(), 24),
+                20.0,
+                Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), 24),
             );
         }
-        draw_icon(ui.painter(), Icon::Hub, sim_rect.center(), 20.0, s_col);
-        if s_resp.clicked() {
+        draw_icon(ui.painter(), Icon::Hub, sim_rect.center(), 24.0 * scale, s_col);
+        if enabled && s_resp.clicked() {
             out.similar = true;
         }
     }
@@ -358,15 +384,37 @@ pub fn track_card(
         && !out.toggle_download
         && !out.toggle_save
         && !out.similar
-        && !expanded_btn_clicked
         && !long_press_consumed
     {
         out.clicked = true;
     }
 
-    // Suppress unused warning for Align2 import if needed
-    let _ = Align2::LEFT_CENTER;
     out
+}
+
+/// Soft shimmer skeleton matching `TrackSkeleton` in `TrackCard.kt`.
+#[allow(dead_code)]
+pub fn track_skeleton(ui: &mut Ui, style: &VisualStyle, position: CardGroupPosition, phase: f32) {
+    let avail_w = ui.available_width().max(260.0);
+    let card_h = 72.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(avail_w, card_h), Sense::hover());
+    let alpha = 0.16 + 0.26 * (0.5 + 0.5 * (phase * std::f32::consts::TAU).sin());
+    let base = style.colors.on_surface_variant;
+    let bar_col = Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), (255.0 * alpha) as u8);
+    let p = ui.painter();
+    p.rect_filled(rect, position.rounding(), style.colors.surface_container_low);
+    let inner_w = (avail_w - Dimens::CARD_INNER_START_PADDING - 64.0).max(80.0);
+    let x = rect.left() + Dimens::CARD_INNER_START_PADDING;
+    p.rect_filled(
+        Rect::from_min_size(pos2(x, rect.top() + 18.0), vec2(inner_w * 0.72, 16.0)),
+        CornerRadius::same(8),
+        bar_col,
+    );
+    p.rect_filled(
+        Rect::from_min_size(pos2(x, rect.top() + 43.0), vec2(inner_w * 0.42, 11.0)),
+        CornerRadius::same(6),
+        bar_col,
+    );
 }
 
 fn build_title_job(track: &Track, style: &VisualStyle, wrap_width: f32, max_rows: usize) -> LayoutJob {

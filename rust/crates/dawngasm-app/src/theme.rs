@@ -294,26 +294,75 @@ impl Dimens {
     pub const PILL_TABS_ICON_SIZE: f32 = 18.0;
 }
 
-/// Exact typography scale from `Type.kt`.
+/// Installs the embedded Roboto Regular / Medium / Bold font families so
+/// every text style matches Android Material 3 (`Type.kt`) instead of egui's
+/// thin default `Ubuntu-Light` font.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "roboto_regular".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Roboto-Regular.ttf")).into(),
+    );
+    fonts.font_data.insert(
+        "roboto_medium".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Roboto-Medium.ttf")).into(),
+    );
+    fonts.font_data.insert(
+        "roboto_bold".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Roboto-Bold.ttf")).into(),
+    );
+
+    // Replace default Proportional with Roboto-Regular (keeping egui's fallback fonts at the tail).
+    let prop = fonts
+        .families
+        .entry(egui::FontFamily::Proportional)
+        .or_default();
+    prop.insert(0, "roboto_regular".to_owned());
+
+    // Dedicated Medium and Bold families matching Type.kt weights.
+    let mut medium_family = vec!["roboto_medium".to_owned(), "roboto_regular".to_owned()];
+    let mut bold_family = vec!["roboto_bold".to_owned(), "roboto_medium".to_owned(), "roboto_regular".to_owned()];
+    for f in prop.iter().skip(1) {
+        medium_family.push(f.clone());
+        bold_family.push(f.clone());
+    }
+    fonts
+        .families
+        .insert(egui::FontFamily::Name("Medium".into()), medium_family);
+    fonts
+        .families
+        .insert(egui::FontFamily::Name("Bold".into()), bold_family);
+
+    ctx.set_fonts(fonts);
+}
+
+/// Exact typography scale and font weights from `Type.kt`.
 #[allow(dead_code)]
 pub struct TypeScale;
 
 #[allow(dead_code)]
 impl TypeScale {
+    fn medium_family() -> egui::FontFamily {
+        egui::FontFamily::Name("Medium".into())
+    }
+    fn bold_family() -> egui::FontFamily {
+        egui::FontFamily::Name("Bold".into())
+    }
+
     pub fn headline_large() -> FontId {
-        FontId::proportional(32.0)
+        FontId::new(32.0, Self::bold_family())
     }
     pub fn headline_medium() -> FontId {
-        FontId::proportional(28.0)
+        FontId::new(28.0, Self::bold_family())
     }
     pub fn title_large() -> FontId {
-        FontId::proportional(22.0)
+        FontId::new(22.0, Self::bold_family())
     }
     pub fn title_medium() -> FontId {
-        FontId::proportional(16.0)
+        FontId::new(16.0, Self::medium_family())
     }
     pub fn title_small() -> FontId {
-        FontId::proportional(14.0)
+        FontId::new(14.0, Self::bold_family())
     }
     pub fn body_large() -> FontId {
         FontId::proportional(16.0)
@@ -324,11 +373,14 @@ impl TypeScale {
     pub fn body_small() -> FontId {
         FontId::proportional(12.0)
     }
+    pub fn body_small_medium() -> FontId {
+        FontId::new(12.0, Self::medium_family())
+    }
     pub fn label_large() -> FontId {
-        FontId::proportional(14.0)
+        FontId::new(14.0, Self::bold_family())
     }
     pub fn label_medium() -> FontId {
-        FontId::proportional(12.0)
+        FontId::new(12.0, Self::medium_family())
     }
 }
 

@@ -293,17 +293,17 @@ pub fn search_sheet(
         .show(ctx, |ui| {
             let pad_x = 20.0_f32;
             let frame = egui::Frame::NONE
-                .fill(style.colors.surface)
+                .fill(style.colors.surface_container_low)
                 .corner_radius(rounding)
-                .stroke(if style.is_prototype {
-                    Stroke::new(1.0_f32, style.border_input)
+                .stroke(if style.is_prototype && is_desktop {
+                    Stroke::new(1.0_f32, style.border_subtle)
                 } else {
                     Stroke::NONE
                 })
                 .inner_margin(egui::Margin {
                     left: pad_x as i8,
                     right: pad_x as i8,
-                    top: if is_desktop { 18 } else { 10 },
+                    top: if is_desktop { 18 } else { 16 },
                     bottom: (20.0 + bottom_pad) as i8,
                 });
             frame.show(ui, |ui| {
@@ -312,18 +312,7 @@ pub fn search_sheet(
                 ui.set_max_width(inner_w);
                 ui.spacing_mut().item_spacing.x = 0.0;
 
-                // Material 3 bottom sheet drag handle on mobile
-                if !is_desktop {
-                    let (handle_row, _) = ui.allocate_exact_size(vec2(inner_w, 16.0), Sense::hover());
-                    let pill = Rect::from_center_size(pos2(handle_row.center().x, handle_row.top() + 5.0), vec2(32.0, 4.0));
-                    ui.painter().rect_filled(
-                        pill,
-                        CornerRadius::same(2),
-                        style.colors.on_surface_variant.linear_multiply(0.4),
-                    );
-                }
-
-                // Top full-width pill search input
+                // Top full-width pill search input (Kotlin SearchSheet.kt sets dragHandle = null)
                 let q_resp = pill_field(
                     ui,
                     style,
@@ -336,8 +325,8 @@ pub fn search_sheet(
                     event = SearchSheetEvent::Apply;
                 }
 
-                ui.add_space(16.0);
-                let gap = 12.0;
+                ui.add_space(14.0);
+                let gap = 10.0;
                 let col_w = ((inner_w - gap) * 0.5).max(110.0);
 
                 // Row 1: Block tags | Sort
