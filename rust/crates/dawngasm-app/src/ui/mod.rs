@@ -80,7 +80,7 @@ impl DawngasmApp {
             .egui_ctx
             .system_theme()
             .map(|t| t == egui::Theme::Dark)
-            .unwrap_or(true);
+            .unwrap_or(false);
 
         let (tx, rx) = channel();
         Self {
@@ -542,7 +542,7 @@ impl DawngasmApp {
             let (sep, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
             ui.painter().rect_filled(sep, 0.0, style.border_subtle);
         }
-        let bar_h = 74.0;
+        let bar_h = 80.0;
         let (total_rect, _) =
             ui.allocate_exact_size(vec2(ui.available_width(), bar_h + bottom_inset), Sense::hover());
         ui.painter()
@@ -611,6 +611,7 @@ impl DawngasmApp {
         ui: &mut Ui,
         style: &VisualStyle,
         tracks: Vec<Track>,
+        show_save: bool,
         show_similar: bool,
     ) {
         let now_s = dawngasm_core::formatting::now_epoch_seconds();
@@ -661,7 +662,7 @@ impl DawngasmApp {
                     .copied()
                     .unwrap_or(0.0),
                 is_playing,
-                true,
+                show_save,
                 show_similar,
                 now_s,
             );
@@ -793,7 +794,7 @@ impl eframe::App for DawngasmApp {
                                             ui.add_space(8.0);
                                         }
                                         let tracks = self.state.tracks.clone();
-                                        self.draw_track_list(ui, &style, tracks, true);
+                                        self.draw_track_list(ui, &style, tracks, true, is_desktop);
                                     }
                                     NavigationTab::Library => {
                                         if !is_desktop {
@@ -814,7 +815,7 @@ impl eframe::App for DawngasmApp {
                                                 self.state.downloads.clone()
                                             }
                                         };
-                                        self.draw_track_list(ui, &style, tracks, false);
+                                        self.draw_track_list(ui, &style, tracks, false, false);
                                     }
                                     NavigationTab::Settings => {
                                         if !is_desktop {

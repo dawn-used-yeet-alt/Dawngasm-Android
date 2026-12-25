@@ -1,13 +1,12 @@
-//! Exact Rust port of `MiniPlayer.kt` with spring slide-in/out visibility,
-//! corner radius morph (`36dp <-> 28dp`), expandable height (`72dp <-> 148dp`),
-//! drag-down collapse/dismiss with spring-back, and interactive seek bar.
+//! Exact 1-to-1 Rust port of `MiniPlayer.kt` matching `mini_player.png`,
+//! `home.png`, and `library.png`.
 
 use crate::anim::{SpringSpec, SpringValue};
 use crate::icons::{draw_icon, Icon};
 use crate::theme::{Dimens, TypeScale, VisualStyle};
 use crate::ui::morphing_button::morphing_progress_icon_button;
 use dawngasm_core::{format_duration, PlaybackProgress, PlayerUiState};
-use egui::{pos2, vec2, Align2, Color32, Id, Rect, CornerRadius, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, Ui};
 
 pub struct MiniPlayerAction {
     pub toggle_play_pause: bool,
@@ -38,6 +37,7 @@ pub fn mini_player(
     let visible_id = Id::new("mini_player_visibility");
     let expand_id = Id::new("mini_player_expand");
     let drag_id = Id::new("mini_player_drag_y");
+    let heart_scale_id = Id::new("mini_player_heart_scale");
 
     let target_vis = if player.current_track.is_some() { 1.0 } else { 0.0 };
     let mut vis: SpringValue = ui
@@ -68,12 +68,21 @@ pub fn mini_player(
     }
     ui.ctx().data_mut(|d| d.insert_temp(expand_id, exp));
 
+    let mut heart_scale: SpringValue = ui
+        .ctx()
+        .data_mut(|d| *d.get_temp_mut_or(heart_scale_id, SpringValue::new(if is_saved { 1.14 } else { 1.0 })));
+    if heart_scale.animate_to(if is_saved { 1.14 } else { 1.0 }, SpringSpec::HEART_BOUNCE, dt) {
+        ui.ctx().request_repaint();
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(heart_scale_id, heart_scale));
+
     let mut drag_y: SpringValue = ui
         .ctx()
         .data_mut(|d| *d.get_temp_mut_or(drag_id, SpringValue::new(0.0)));
 
     let t_exp = exp.value.clamp(0.0, 1.0);
-    let height = Dimens::MINI_PLAYER_HEIGHT + (Dimens::MINI_PLAYER_EXPANDED_HEIGHT - Dimens::MINI_PLAYER_HEIGHT) * t_exp;
+    let height = Dimens::MINI_PLAYER_HEIGHT
+        + (Dimens::MINI_PLAYER_EXPANDED_HEIGHT - Dimens::MINI_PLAYER_HEIGHT) * t_exp;
     let corner_r = (Dimens::MINI_PLAYER_HEIGHT * 0.5)
         + (Dimens::CARD_CORNER_RADIUS_LARGE - Dimens::MINI_PLAYER_HEIGHT * 0.5) * t_exp;
 
@@ -126,18 +135,23 @@ pub fn mini_player(
     let painter = ui.painter().clone();
 
     // Soft drop shadow
-    let shadow_rect = card_rect.translate(vec2(0.0, 4.0));
+    let shadow_rect = card_rect.translate(vec2(0.0, 3.0));
     painter.rect_filled(
         shadow_rect,
         rounding,
-        Color32::from_rgba_unmultiplied(0, 0, 0, if style.is_prototype { 110 } else { 55 }),
+        Color32::from_rgba_unmultiplied(0, 0, 0, if style.is_prototype { 90 } else { 22 }),
     );
     painter.rect_filled(card_rect, rounding, bg);
     if style.is_prototype {
-        painter.rect_stroke(card_rect, rounding, Stroke::new(1.0_f32, style.mini_player_border), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            card_rect,
+            rounding,
+            Stroke::new(1.0_f32, style.mini_player_border),
+            egui::StrokeKind::Inside,
+        );
     }
 
-    // Collapsed / header row
+    // Header row
     let row_rect = Rect::from_min_max(
         card_rect.min,
         pos2(card_rect.right(), card_rect.top() + Dimens::MINI_PLAYER_HEIGHT),
@@ -146,14 +160,31 @@ pub fn mini_player(
     let text_left = row_rect.left() + Dimens::MINI_PLAYER_START_PADDING;
     let text_max_w = (text_right - text_left).max(60.0);
 
-    let title_galley = painter.layout(
-        track.title.clone(),
-        TypeScale::title_small(),
-        style.colors.on_surface,
-        text_max_w,
+    let mut title_job = egui::text::LayoutJob::default();
+    title_job.wrap = egui::text::TextWrapping {
+        max_width: text_max_w,
+        max_rows: 1,
+        break_anywhere: false,
+        overflow_character: Some('…'),
+    };
+    title_job.append(
+        &track.title,
+        0.0,
+        egui::TextFormat::simple(TypeScale::title_small(), style.colors.on_surface),
     );
+    let title_galley = painter.layout_job(title_job);
+    let subtitle_text = if !*expanded && progress.duration_ms > 0 {
+        format!(
+            "{} · {} / {}",
+            track.display_author(),
+            format_duration(progress.position_ms),
+            format_duration(progress.duration_ms),
+        )
+    } else {
+        track.display_author().to_string()
+    };
     let author_galley = painter.layout_no_wrap(
-        track.display_author().to_string(),
+        subtitle_text,
         TypeScale::body_small(),
         style.colors.on_surface_variant,
     );
@@ -169,29 +200,29 @@ pub fn mini_player(
         style.colors.on_surface_variant,
     );
 
-    // Action buttons on trailing edge: Heart | Play/Pause (MorphingProgress) | Next
+    // Trailing controls: Heart | Play/Pause (MorphingProgress) | Next
     let cy = row_rect.center().y;
     let next_center = pos2(row_rect.right() - Dimens::MINI_PLAYER_END_PADDING - 26.0, cy);
     let play_center = pos2(next_center.x - 26.0 - Dimens::MINI_PLAYER_ACTIONS_GAP - 23.0, cy);
     let heart_center = pos2(play_center.x - 23.0 - Dimens::MINI_PLAYER_ACTIONS_GAP - 23.0, cy);
 
-    // Heart
-    let h_rect = Rect::from_center_size(heart_center, vec2(Dimens::MINI_PLAYER_HEART_SIZE, Dimens::MINI_PLAYER_HEART_SIZE));
-    let h_resp = ui.interact(h_rect, Id::new("mp_heart"), Sense::click());
-    painter.circle_filled(
+    // Heart button — matches MiniPlayer.kt exact alphas
+    let h_rect = Rect::from_center_size(
         heart_center,
-        22.0,
-        if is_saved {
-            style.colors.primary_container
-        } else {
-            style.colors.surface_container_highest
-        },
+        vec2(Dimens::MINI_PLAYER_HEART_SIZE, Dimens::MINI_PLAYER_HEART_SIZE),
     );
+    let h_resp = ui.interact(h_rect, Id::new("mp_heart"), Sense::click());
+    let heart_bg = if style.is_prototype {
+        style.hover_tint
+    } else {
+        style.colors.on_surface.linear_multiply(0.07)
+    };
+    painter.circle_filled(heart_center, 23.0, heart_bg);
     draw_icon(
         &painter,
         if is_saved { Icon::HeartFilled } else { Icon::Heart },
         heart_center,
-        21.0,
+        22.0 * heart_scale.value,
         if is_saved {
             style.colors.primary
         } else {
@@ -202,9 +233,14 @@ pub fn mini_player(
         action.toggle_save = true;
     }
 
-    // Play / Pause with MorphingProgressIconButton ring!
+    // Play / Pause with MorphingProgressIconButton ring
     let p_rect = Rect::from_center_size(play_center, vec2(46.0, 46.0));
     let mut p_child = ui.new_child(egui::UiBuilder::new().max_rect(p_rect));
+    let ring_bg = if style.is_prototype {
+        style.colors.primary.linear_multiply(0.12)
+    } else {
+        style.colors.on_primary_container.linear_multiply(0.10)
+    };
     let p_resp = morphing_progress_icon_button(
         &mut p_child,
         "mp_play_pause",
@@ -214,7 +250,7 @@ pub fn mini_player(
             Icon::Play
         },
         style.colors.on_primary,
-        style.colors.surface_container_highest,
+        ring_bg,
         style.colors.primary,
         style.colors.primary,
         progress.fraction(),
@@ -225,14 +261,27 @@ pub fn mini_player(
         action.toggle_play_pause = true;
     }
 
-    // Next
-    let n_rect = Rect::from_center_size(next_center, vec2(Dimens::MINI_PLAYER_NEXT_SIZE, Dimens::MINI_PLAYER_NEXT_SIZE));
+    // Next button — warm peach tertiaryContainer in Classic Pink (exact match to screenshots!)
+    let n_rect = Rect::from_center_size(
+        next_center,
+        vec2(Dimens::MINI_PLAYER_NEXT_SIZE, Dimens::MINI_PLAYER_NEXT_SIZE),
+    );
     let n_resp = ui.interact(n_rect, Id::new("mp_next"), Sense::click());
-    painter.circle_filled(next_center, 25.0, style.colors.surface_container_highest);
+    let next_bg = if style.is_prototype {
+        style.colors.surface_container_highest
+    } else {
+        style.colors.tertiary_container
+    };
+    let next_fg = if style.is_prototype {
+        style.colors.on_surface
+    } else {
+        style.colors.on_tertiary_container
+    };
+    painter.circle_filled(next_center, 26.0, next_bg);
     if style.is_prototype {
-        painter.circle_stroke(next_center, 25.0, Stroke::new(1.0_f32, style.next_button_border));
+        painter.circle_stroke(next_center, 26.0, Stroke::new(1.0_f32, style.next_button_border));
     }
-    draw_icon(&painter, Icon::SkipNext, next_center, 25.0, style.colors.on_surface);
+    draw_icon(&painter, Icon::SkipNext, next_center, 25.0, next_fg);
     if n_resp.clicked() {
         action.next_track = true;
     }
@@ -245,18 +294,35 @@ pub fn mini_player(
         let slider_left = card_rect.left() + pad_x;
         let slider_right = card_rect.right() - pad_x;
         let slider_w = (slider_right - slider_left).max(40.0);
-        let slider_rect = Rect::from_min_max(pos2(slider_left, slider_y - 12.0), pos2(slider_right, slider_y + 12.0));
+        let slider_rect = Rect::from_min_max(
+            pos2(slider_left, slider_y - 12.0),
+            pos2(slider_right, slider_y + 12.0),
+        );
 
         let s_resp = ui.interact(slider_rect, Id::new("mp_seek"), Sense::click_and_drag());
         let frac = progress.fraction();
         let track_h = 4.0;
-        let track_rect = Rect::from_min_max(pos2(slider_left, slider_y - track_h * 0.5), pos2(slider_right, slider_y + track_h * 0.5));
-        painter.rect_filled(track_rect, 2.0, style.colors.surface_container_highest.linear_multiply(alpha));
+        let track_rect = Rect::from_min_max(
+            pos2(slider_left, slider_y - track_h * 0.5),
+            pos2(slider_right, slider_y + track_h * 0.5),
+        );
+        painter.rect_filled(
+            track_rect,
+            2.0,
+            style.colors.surface_container_highest.linear_multiply(alpha),
+        );
 
         let active_right = slider_left + slider_w * frac;
-        let active_rect = Rect::from_min_max(pos2(slider_left, slider_y - track_h * 0.5), pos2(active_right, slider_y + track_h * 0.5));
+        let active_rect = Rect::from_min_max(
+            pos2(slider_left, slider_y - track_h * 0.5),
+            pos2(active_right, slider_y + track_h * 0.5),
+        );
         painter.rect_filled(active_rect, 2.0, style.colors.primary.linear_multiply(alpha));
-        painter.circle_filled(pos2(active_right, slider_y), 7.0, style.colors.primary.linear_multiply(alpha));
+        painter.circle_filled(
+            pos2(active_right, slider_y),
+            7.0,
+            style.colors.primary.linear_multiply(alpha),
+        );
 
         if (s_resp.clicked() || s_resp.dragged()) && progress.duration_ms > 0 {
             if let Some(pointer) = s_resp.interact_pointer_pos() {
@@ -266,24 +332,21 @@ pub fn mini_player(
         }
 
         let time_y = slider_y + 20.0;
-        let pos_str = format_duration(progress.position_ms);
-        let dur_str = format_duration(progress.duration_ms);
         painter.text(
             pos2(slider_left, time_y),
             Align2::LEFT_CENTER,
-            pos_str,
+            format_duration(progress.position_ms),
             TypeScale::label_medium(),
             style.colors.on_surface_variant.linear_multiply(alpha),
         );
         painter.text(
             pos2(slider_right - 40.0, time_y),
             Align2::RIGHT_CENTER,
-            dur_str,
+            format_duration(progress.duration_ms),
             TypeScale::label_medium(),
             style.colors.on_surface_variant.linear_multiply(alpha),
         );
 
-        // Close/dismiss button
         let close_center = pos2(slider_right - 14.0, time_y);
         let c_rect = Rect::from_center_size(close_center, vec2(28.0, 28.0));
         let c_resp = ui.interact(c_rect, Id::new("mp_close"), Sense::click());

@@ -32,6 +32,10 @@ pub enum Icon {
     Info,
     Add,
     Delete,
+    Tag,
+    Sort,
+    Schedule,
+    Waveform,
 }
 
 pub fn draw_icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: Color32) {
@@ -231,6 +235,29 @@ pub fn draw_icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: 
             painter.line_segment([p(15.0, 7.0), p(15.0, 4.5)], stroke);
             painter.line_segment([p(9.0, 4.5), p(15.0, 4.5)], stroke);
             painter.rect_stroke(Rect::from_min_max(p(6.8, 7.0), p(17.2, 20.0)), 1.5 * s, stroke, egui::StrokeKind::Inside);
+        }
+        Icon::Tag => {
+            painter.line_segment([p(9.5, 4.5), p(7.5, 19.5)], stroke);
+            painter.line_segment([p(16.5, 4.5), p(14.5, 19.5)], stroke);
+            painter.line_segment([p(4.5, 9.0), p(19.5, 9.0)], stroke);
+            painter.line_segment([p(4.0, 15.0), p(19.0, 15.0)], stroke);
+        }
+        Icon::Sort => {
+            painter.line_segment([p(4.0, 7.0), p(20.0, 7.0)], stroke);
+            painter.line_segment([p(4.0, 12.0), p(14.5, 12.0)], stroke);
+            painter.line_segment([p(4.0, 17.0), p(9.5, 17.0)], stroke);
+        }
+        Icon::Schedule => {
+            painter.circle_stroke(center, 8.2 * s, stroke);
+            painter.line_segment([p(12.0, 7.2), p(12.0, 12.2)], stroke);
+            painter.line_segment([p(12.0, 12.2), p(15.6, 14.4)], stroke);
+        }
+        Icon::Waveform => {
+            painter.line_segment([p(4.0, 10.5), p(4.0, 13.5)], stroke);
+            painter.line_segment([p(8.0, 7.0), p(8.0, 17.0)], stroke);
+            painter.line_segment([p(12.0, 4.5), p(12.0, 19.5)], stroke);
+            painter.line_segment([p(16.0, 8.0), p(16.0, 16.0)], stroke);
+            painter.line_segment([p(20.0, 10.5), p(20.0, 13.5)], stroke);
         }
     }
 }

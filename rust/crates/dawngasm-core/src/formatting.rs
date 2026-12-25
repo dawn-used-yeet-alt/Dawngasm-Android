@@ -25,11 +25,11 @@ pub fn format_duration(ms: i64) -> String {
 
 pub fn compact_score(score: i64) -> String {
     if score >= 1_000_000 {
-        format!("{:.1}M", score as f64 / 1_000_000.0)
-    } else if score >= 10_000 {
-        format!("{}k", score / 1_000)
+        let s = format!("{:.1}", score as f64 / 1_000_000.0);
+        format!("{}M", s.strip_suffix(".0").unwrap_or(&s))
     } else if score >= 1_000 {
-        format!("{:.1}k", score as f64 / 1_000.0)
+        let s = format!("{:.1}", score as f64 / 1_000.0);
+        format!("{}k", s.strip_suffix(".0").unwrap_or(&s))
     } else {
         score.to_string()
     }
