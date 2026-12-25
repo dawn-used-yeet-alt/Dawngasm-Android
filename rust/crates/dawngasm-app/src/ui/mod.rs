@@ -69,14 +69,20 @@ pub struct DawngasmApp {
     scroll_vel_ema: f32,
     scroll_dragging: bool,
     scroll_max: [f32; 3],
+    blocked_tags_expanded: bool,
+    backup_is_import: bool,
+    auto_update_enabled: bool,
 }
 
 impl DawngasmApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let prefs = AppPreferences::load();
         let mut state = AppUiState::sample();
-        // Start with live feed instead of mock sample tracks or a fake playing track.
+        // Start with live feed & real persisted library instead of mock sample data.
         state.tracks.clear();
+        state.history.clear();
+        state.saved.clear();
+        state.downloads.clear();
         state.player.current_track = None;
         state.player.is_playing = false;
         state.player.is_loading = false;
@@ -140,6 +146,9 @@ impl DawngasmApp {
             scroll_vel_ema: 0.0,
             scroll_dragging: false,
             scroll_max: [0.0; 3],
+            blocked_tags_expanded: false,
+            backup_is_import: false,
+            auto_update_enabled: true,
         };
         let req = app.state.search_request();
         app.spawn_search(req, 0);
@@ -1051,14 +1060,53 @@ impl eframe::App for DawngasmApp {
                                             }
                                             ui.add_space(12.0);
                                         }
-                                        let tracks = match self.library_tab {
-                                            LibrarySubTab::History => self.state.history.clone(),
-                                            LibrarySubTab::Saved => self.state.saved.clone(),
-                                            LibrarySubTab::Downloads => {
-                                                self.state.downloads.clone()
-                                            }
+                                        let (tracks, empty_icon, empty_title, empty_sub) = match self.library_tab {
+                                            LibrarySubTab::History => (
+                                                self.state.history.clone(),
+                                                Icon::History,
+                                                "No listening history",
+                                                "Tracks you play will appear here.",
+                                            ),
+                                            LibrarySubTab::Saved => (
+                                                self.state.saved.clone(),
+                                                Icon::Heart,
+                                                "No saved tracks yet",
+                                                "Heart a track on Home to keep it here.",
+                                            ),
+                                            LibrarySubTab::Downloads => (
+                                                self.state.downloads.clone(),
+                                                Icon::Download,
+                                                "No downloads yet",
+                                                "Tap download on any track to listen offline.",
+                                            ),
                                         };
-                                        self.draw_track_list(ui, &style, tracks, false, is_desktop);
+                                        if tracks.is_empty() {
+                                            ui.add_space((screen.height() * 0.24).max(90.0));
+                                            ui.vertical_centered(|ui| {
+                                                let (ir, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
+                                                draw_icon(
+                                                    ui.painter(),
+                                                    empty_icon,
+                                                    ir.center(),
+                                                    44.0,
+                                                    style.colors.on_surface_variant.linear_multiply(0.8),
+                                                );
+                                                ui.add_space(10.0);
+                                                ui.label(
+                                                    egui::RichText::new(empty_title)
+                                                        .font(TypeScale::title_medium())
+                                                        .color(style.colors.on_surface),
+                                                );
+                                                ui.add_space(4.0);
+                                                ui.label(
+                                                    egui::RichText::new(empty_sub)
+                                                        .font(TypeScale::body_small())
+                                                        .color(style.colors.on_surface_variant),
+                                                );
+                                            });
+                                        } else {
+                                            self.draw_track_list(ui, &style, tracks, false, is_desktop);
+                                        }
                                     }
                                     NavigationTab::Settings => {
                                         if !is_desktop {
@@ -1102,12 +1150,21 @@ impl eframe::App for DawngasmApp {
                                                 );
                                             }
                                         }
+                                        let mut settings_ui = settings::SettingsUiState {
+                                            blocked_tag_input: &mut self.blocked_tag_input,
+                                            blocked_tags_expanded: &mut self.blocked_tags_expanded,
+                                            tag_suggestions: &self.tag_suggestions,
+                                            backup_is_import: &mut self.backup_is_import,
+                                            backup_password: &mut self.backup_dialog.password,
+                                            sync_backend: self.sync_dialog.backend,
+                                            sync_enabled: !self.sync_dialog.remote_url.trim().is_empty(),
+                                            auto_update_enabled: self.auto_update_enabled,
+                                        };
                                         let act = settings::settings_screen(
                                             ui,
                                             &style,
                                             &self.state,
-                                            &mut self.blocked_tag_input,
-                                            &self.tag_suggestions,
+                                            &mut settings_ui,
                                             is_desktop,
                                             is_desktop,
                                         );
@@ -1129,6 +1186,9 @@ impl eframe::App for DawngasmApp {
                                             self.state.inverse_desktop_scroll =
                                                 !self.state.inverse_desktop_scroll;
                                             self.persist_prefs();
+                                        }
+                                        if act.toggle_auto_update {
+                                            self.auto_update_enabled = !self.auto_update_enabled;
                                         }
                                         if let Some(tag) = act.add_blocked_tag {
                                             if !self.state.blocked_tags.contains(&tag) {
@@ -1152,6 +1212,51 @@ impl eframe::App for DawngasmApp {
                                             self.state.audiochan_connected = false;
                                             self.show_toast(ctx, "Cleared Audiochan clearance", false);
                                         }
+                                        if act.verify_hotaudio {
+                                            self.show_toast(ctx, "Open a Hotaudio link in browser to verify clearance", false);
+                                        }
+                                        if act.verify_audiochan {
+                                            self.show_toast(ctx, "Open an Audiochan link in browser to verify clearance", false);
+                                        }
+                                        if let Some(backend) = act.set_sync_backend {
+                                            self.sync_dialog.backend = backend;
+                                        }
+                                        if act.sync_now {
+                                            if self.sync_dialog.remote_url.trim().is_empty() {
+                                                self.sync_dialog.open = true;
+                                            } else {
+                                                self.spawn_sync();
+                                            }
+                                        }
+                                        if act.disable_sync {
+                                            self.sync_dialog.remote_url.clear();
+                                            self.sync_dialog.auth_token.clear();
+                                            self.show_toast(ctx, "Sync disabled", false);
+                                        }
+                                        if act.export_backup || act.copy_backup {
+                                            let backup = DawngasmBackup::from_library(
+                                                &self.state.saved,
+                                                &self.state.history,
+                                                &self.state.blocked_tags,
+                                                &self.state.sort,
+                                                &self.state.window,
+                                            );
+                                            match backup.to_encrypted(&self.backup_dialog.password, BackupKdfParams::default()) {
+                                                Ok(enc) => {
+                                                    self.backup_dialog.payload_text = enc.clone();
+                                                    if act.copy_backup {
+                                                        ctx.copy_text(enc);
+                                                        self.show_toast(ctx, "Encrypted backup copied to clipboard", false);
+                                                    } else {
+                                                        self.backup_dialog.open = true;
+                                                    }
+                                                }
+                                                Err(e) => self.show_toast(ctx, e.to_string(), true),
+                                            }
+                                        }
+                                        if act.import_backup {
+                                            self.backup_dialog.open = true;
+                                        }
                                         if act.refresh_feed {
                                             let req = self.state.search_request();
                                             self.spawn_search(req, 0);
@@ -1164,6 +1269,9 @@ impl eframe::App for DawngasmApp {
                                         }
                                         if act.check_updates {
                                             self.spawn_update_check();
+                                        }
+                                        if let Some(msg) = act.notify {
+                                            self.show_toast(ctx, msg, false);
                                         }
                                     }
                                 }

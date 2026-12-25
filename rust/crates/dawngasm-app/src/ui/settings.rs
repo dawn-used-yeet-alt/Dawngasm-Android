@@ -1,53 +1,53 @@
-//! Exact Rust port of `composeApp/.../SettingsScreen.kt` for BOTH mobile
-//! (single-column stacked cards) and desktop (`wide_layout = true`, 2-column
-//! card grid), matching the exact section order, theme swatch cards, toggle
-//! switches, and controls of the latest Kotlin Multiplatform app.
+//! Exact Rust port of the Dawngasm Android/Desktop Settings screen matching
+//! `SettingsScreen.kt` and the live v2.3.0 screenshots (`mnun3b.png`, `pd9afl.png`).
 
 use crate::icons::{draw_icon, Icon};
 use crate::theme::{hex, TypeScale, VisualStyle};
-use dawngasm_core::{AppTheme, AppUiState};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Sense, Stroke, Ui};
+use dawngasm_core::{AppTheme, AppUiState, SyncBackendType, TagSuggestion};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui};
 
+#[derive(Default)]
 pub struct SettingsAction {
     pub set_theme: Option<AppTheme>,
     pub toggle_media_session: bool,
     pub toggle_inverse_scroll: bool,
+    pub toggle_auto_update: bool,
     pub add_blocked_tag: Option<String>,
     pub remove_blocked_tag: Option<String>,
     pub clear_downloads: bool,
     pub clear_hotaudio: bool,
     pub clear_audiochan: bool,
-    pub refresh_feed: bool,
-    pub open_backup: bool,
+    pub verify_hotaudio: bool,
+    pub verify_audiochan: bool,
     pub open_sync: bool,
+    pub sync_now: bool,
+    pub disable_sync: bool,
+    pub set_sync_backend: Option<SyncBackendType>,
+    pub open_backup: bool,
+    pub export_backup: bool,
+    pub import_backup: bool,
+    pub copy_backup: bool,
     pub check_updates: bool,
+    pub refresh_feed: bool,
+    pub notify: Option<String>,
 }
 
-impl Default for SettingsAction {
-    fn default() -> Self {
-        Self {
-            set_theme: None,
-            toggle_media_session: false,
-            toggle_inverse_scroll: false,
-            add_blocked_tag: None,
-            remove_blocked_tag: None,
-            clear_downloads: false,
-            clear_hotaudio: false,
-            clear_audiochan: false,
-            refresh_feed: false,
-            open_backup: false,
-            open_sync: false,
-            check_updates: false,
-        }
-    }
+pub struct SettingsUiState<'a> {
+    pub blocked_tag_input: &'a mut String,
+    pub blocked_tags_expanded: &'a mut bool,
+    pub tag_suggestions: &'a [TagSuggestion],
+    pub backup_is_import: &'a mut bool,
+    pub backup_password: &'a mut String,
+    pub sync_backend: SyncBackendType,
+    pub sync_enabled: bool,
+    pub auto_update_enabled: bool,
 }
 
 pub fn settings_screen(
     ui: &mut Ui,
     style: &VisualStyle,
     state: &AppUiState,
-    blocked_tag_input: &mut String,
-    tag_suggestions: &[dawngasm_core::TagSuggestion],
+    ui_state: &mut SettingsUiState<'_>,
     is_desktop: bool,
     wide_layout: bool,
 ) -> SettingsAction {
@@ -58,8 +58,8 @@ pub fn settings_screen(
         let total_w = ui.available_width().max(480.0);
         let col_w = ((total_w - gap) * 0.5).max(220.0);
 
-        // Row 0: Appearance & playback | Blocked tags
         ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
@@ -69,14 +69,14 @@ pub fn settings_screen(
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
-                draw_blocked_tags(ui, style, state, blocked_tag_input, tag_suggestions, &mut action);
+                draw_blocked_tags(ui, style, state, ui_state, &mut action);
             });
         });
 
         ui.add_space(gap);
 
-        // Row 1: Downloads | Host clearances
         ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
@@ -92,37 +92,37 @@ pub fn settings_screen(
 
         ui.add_space(gap);
 
-        // Row 2: Cross-device sync | Encrypted backup
         ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
-                draw_cross_device_sync(ui, style, &mut action);
+                draw_cross_device_sync(ui, style, ui_state, &mut action);
             });
             ui.add_space(gap);
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
-                draw_encrypted_backup(ui, style, &mut action);
+                draw_encrypted_backup(ui, style, ui_state, &mut action);
             });
         });
 
         ui.add_space(gap);
-        draw_about(ui, style, &mut action);
+        draw_about(ui, style, ui_state.auto_update_enabled, &mut action);
     } else {
         draw_appearance_and_playback(ui, style, state, is_desktop, false, &mut action);
         ui.add_space(gap);
-        draw_blocked_tags(ui, style, state, blocked_tag_input, tag_suggestions, &mut action);
+        draw_blocked_tags(ui, style, state, ui_state, &mut action);
         ui.add_space(gap);
         draw_downloads(ui, style, state, &mut action);
         ui.add_space(gap);
         draw_host_clearances(ui, style, state, &mut action);
         ui.add_space(gap);
-        draw_cross_device_sync(ui, style, &mut action);
+        draw_cross_device_sync(ui, style, ui_state, &mut action);
         ui.add_space(gap);
-        draw_encrypted_backup(ui, style, &mut action);
+        draw_encrypted_backup(ui, style, ui_state, &mut action);
         ui.add_space(gap);
-        draw_about(ui, style, &mut action);
+        draw_about(ui, style, ui_state.auto_update_enabled, &mut action);
     }
 
     action
@@ -136,7 +136,10 @@ fn draw_appearance_and_playback(
     wide_layout: bool,
     action: &mut SettingsAction,
 ) {
-    settings_card(ui, style, Icon::Palette, "Appearance & playback", |ui| {
+    settings_card(ui, style, |ui| {
+        card_header(ui, style, Icon::Palette, "Appearance & playback", None, None);
+        ui.add_space(12.0);
+
         let total_w = ui.available_width();
         let card_gap = 8.0;
         let opt_w = ((total_w - card_gap) * 0.5).max(110.0);
@@ -152,7 +155,16 @@ fn draw_appearance_and_playback(
                     AppTheme::Pink => ("Classic Pink", "Material 3"),
                     AppTheme::Saikou => ("Saikou", "Charcoal & pink"),
                 };
-                if theme_option_card(ui, style, option, label, short_desc, selected, wide_layout, opt_w) {
+                if theme_option_card(
+                    ui,
+                    style,
+                    option,
+                    label,
+                    short_desc,
+                    selected,
+                    wide_layout,
+                    opt_w,
+                ) {
                     action.set_theme = Some(option);
                 }
             }
@@ -201,78 +213,80 @@ fn draw_blocked_tags(
     ui: &mut Ui,
     style: &VisualStyle,
     state: &AppUiState,
-    blocked_tag_input: &mut String,
-    tag_suggestions: &[dawngasm_core::TagSuggestion],
+    ui_state: &mut SettingsUiState<'_>,
     action: &mut SettingsAction,
 ) {
-    settings_card(ui, style, Icon::Tag, "Blocked tags", |ui| {
-        ui.label(
-            egui::RichText::new("Posts carrying these tags are hidden by the index.")
-                .font(TypeScale::body_small())
-                .color(style.colors.on_surface_variant),
+    settings_card(ui, style, |ui| {
+        let count_str = state.blocked_tags.len().to_string();
+        card_header(
+            ui,
+            style,
+            Icon::Tag,
+            "Blocked tags",
+            Some("Hidden from feed and search."),
+            Some(HeaderTrailing::Count(&count_str)),
         );
         ui.add_space(10.0);
 
         if !state.blocked_tags.is_empty() {
+            let max_collapsed = 12usize;
+            let show_all = *ui_state.blocked_tags_expanded || state.blocked_tags.len() <= max_collapsed;
+            let visible = if show_all {
+                state.blocked_tags.as_slice()
+            } else {
+                &state.blocked_tags[..max_collapsed]
+            };
             ui.horizontal_wrapped(|ui| {
-                for tag in &state.blocked_tags {
-                    let chip_label = format!("  {tag}  ×  ");
-                    let chip = egui::Button::new(
-                        egui::RichText::new(chip_label)
-                            .font(TypeScale::label_large())
-                            .color(style.colors.on_primary_container),
-                    )
-                    .corner_radius(CornerRadius::same(16))
-                    .fill(style.colors.primary_container)
-                    .stroke(Stroke::NONE)
-                    .min_size(vec2(0.0, 32.0));
-                    if ui.add(chip).clicked() {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                for tag in visible {
+                    if tag_chip(ui, style, tag) {
                         action.remove_blocked_tag = Some(tag.clone());
+                    }
+                }
+                if state.blocked_tags.len() > max_collapsed {
+                    let toggle_lbl = if *ui_state.blocked_tags_expanded {
+                        "Show less  ^"
+                    } else {
+                        "Show more  v"
+                    };
+                    if outlined_small_chip(ui, style, toggle_lbl) {
+                        *ui_state.blocked_tags_expanded = !*ui_state.blocked_tags_expanded;
                     }
                 }
             });
             ui.add_space(10.0);
         }
 
-        let avail = ui.available_width();
-        let add_w = 72.0;
-        let btn_gap = 8.0;
-        let input_w = (avail - add_w - btn_gap).max(100.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            let resp = pill_text_input(ui, style, blocked_tag_input, "Type a tag, e.g. incest", input_w);
-            ui.add_space(btn_gap);
-            let add_clicked = primary_pill_button(ui, style, "Add", add_w);
-            if add_clicked || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
-                let t = blocked_tag_input.trim().to_string();
-                if !t.is_empty() {
-                    action.add_blocked_tag = Some(t);
-                    blocked_tag_input.clear();
-                }
+        // Full-width pill input (matches mnun3b.png — press Enter or tap a suggestion).
+        let w = ui.available_width();
+        let resp = pill_text_input(
+            ui,
+            style,
+            ui_state.blocked_tag_input,
+            "Add tag, e.g. incest",
+            w,
+        );
+        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            let t = ui_state.blocked_tag_input.trim().to_string();
+            if !t.is_empty() {
+                action.add_blocked_tag = Some(t);
+                ui_state.blocked_tag_input.clear();
             }
-        });
+        }
 
-        if !tag_suggestions.is_empty() {
+        if !ui_state.tag_suggestions.is_empty() {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
-                for s in tag_suggestions.iter().take(6) {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                for s in ui_state.tag_suggestions.iter().take(6) {
                     let label = if s.count > 0 {
                         format!("+ {} ({})", s.tag, dawngasm_core::compact_score(s.count))
                     } else {
                         format!("+ {}", s.tag)
                     };
-                    let chip = egui::Button::new(
-                        egui::RichText::new(label)
-                            .font(TypeScale::label_medium())
-                            .color(style.colors.on_secondary_container),
-                    )
-                    .corner_radius(CornerRadius::same(14))
-                    .fill(style.colors.secondary_container)
-                    .stroke(Stroke::new(1.0_f32, style.colors.outline_variant))
-                    .min_size(vec2(0.0, 28.0));
-                    if ui.add(chip).clicked() {
+                    if secondary_chip(ui, style, &label) {
                         action.add_blocked_tag = Some(s.tag.clone());
-                        blocked_tag_input.clear();
+                        ui_state.blocked_tag_input.clear();
                     }
                 }
             });
@@ -286,44 +300,92 @@ fn draw_downloads(
     state: &AppUiState,
     action: &mut SettingsAction,
 ) {
-    settings_card(ui, style, Icon::FolderOpen, "Downloads", |ui| {
-        ui.label(
-            egui::RichText::new("Downloads are written here with the system document picker.")
-                .font(TypeScale::body_small())
-                .color(style.colors.on_surface_variant),
-        );
-        ui.add_space(10.0);
-
-        let pill_w = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(vec2(pill_w, 44.0), Sense::hover());
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(22), style.colors.surface_container_high);
-        draw_icon(
-            ui.painter(),
+    settings_card(ui, style, |ui| {
+        card_header(
+            ui,
+            style,
             Icon::FolderOpen,
-            pos2(rect.left() + 22.0, rect.center().y),
-            18.0,
-            style.colors.primary,
+            "Downloads",
+            Some("Saved with the system document picker."),
+            None,
         );
-        let label = if state.download_folder_label.is_empty() {
-            "App storage (Music/Dawngasm)"
-        } else {
-            &state.download_folder_label
-        };
-        ui.painter().text(
-            pos2(rect.left() + 42.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            label,
-            TypeScale::body_medium(),
-            style.colors.on_surface,
-        );
+        ui.add_space(12.0);
 
-        ui.add_space(10.0);
-        let _ = primary_pill_button(ui, style, "Choose folder", 142.0);
-        ui.add_space(8.0);
-        if outlined_pill_button(ui, style, Some(Icon::Delete), "Remove downloaded entries") {
-            action.clear_downloads = true;
-        }
+        // Single inline row: [folder pill] [Choose]
+        let avail = ui.available_width();
+        let choose_w = 88.0;
+        let row_gap = 8.0;
+        let pill_w = (avail - choose_w - row_gap).max(120.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let (rect, _) = ui.allocate_exact_size(vec2(pill_w, 40.0), Sense::hover());
+            ui.painter()
+                .rect_filled(rect, CornerRadius::same(20), style.colors.surface_container_high);
+            draw_icon(
+                ui.painter(),
+                Icon::FolderOpen,
+                pos2(rect.left() + 20.0, rect.center().y),
+                17.0,
+                style.colors.primary,
+            );
+            let label = if state.download_folder_label.is_empty() {
+                "App storage (Music/Dawngasm)"
+            } else {
+                &state.download_folder_label
+            };
+            let mut job = egui::text::LayoutJob::default();
+            job.wrap = egui::text::TextWrapping {
+                max_width: (pill_w - 48.0).max(40.0),
+                max_rows: 1,
+                break_anywhere: false,
+                overflow_character: Some('…'),
+            };
+            job.append(
+                label,
+                0.0,
+                egui::TextFormat::simple(TypeScale::body_small(), style.colors.on_surface),
+            );
+            let g = ui.painter().layout_job(job);
+            ui.painter().galley(
+                pos2(rect.left() + 38.0, rect.center().y - g.size().y * 0.5),
+                g,
+                style.colors.on_surface,
+            );
+
+            ui.add_space(row_gap);
+            if primary_pill_button(ui, style, "Choose", choose_w, 40.0) {
+                action.notify = Some("System folder picker opens on Android/desktop".into());
+            }
+        });
+
+        section_hairline(ui, style);
+
+        // Single inline row: Downloaded entries / Removes library entries only | [trash Clear]
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let clear_w = 88.0;
+            let text_w = (ui.available_width() - clear_w - 8.0).max(100.0);
+            ui.allocate_ui_with_layout(
+                vec2(text_w, 38.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.label(
+                        egui::RichText::new("Downloaded entries")
+                            .font(TypeScale::body_medium())
+                            .color(style.colors.on_surface),
+                    );
+                    ui.label(
+                        egui::RichText::new("Removes library entries only")
+                            .font(TypeScale::body_small())
+                            .color(style.colors.on_surface_variant),
+                    );
+                },
+            );
+            ui.add_space(8.0);
+            if outlined_pill_button(ui, style, Some(Icon::Delete), "Clear", clear_w) {
+                action.clear_downloads = true;
+            }
+        });
     });
 }
 
@@ -333,170 +395,372 @@ fn draw_host_clearances(
     state: &AppUiState,
     action: &mut SettingsAction,
 ) {
-    settings_card(ui, style, Icon::Lock, "Host clearances", |ui| {
-        if clearance_row(ui, style, "Hotaudio", state.hotaudio_connected) {
-            action.clear_hotaudio = true;
+    settings_card(ui, style, |ui| {
+        card_header(ui, style, Icon::Lock, "Host clearances", None, None);
+        ui.add_space(10.0);
+        if clearance_row(ui, style, "hotaudio", state.hotaudio_connected) {
+            if state.hotaudio_connected {
+                action.clear_hotaudio = true;
+            } else {
+                action.verify_hotaudio = true;
+            }
         }
         section_hairline(ui, style);
-        if clearance_row(ui, style, "Audiochan", state.audiochan_connected) {
-            action.clear_audiochan = true;
+        if clearance_row(ui, style, "audiochan", state.audiochan_connected) {
+            if state.audiochan_connected {
+                action.clear_audiochan = true;
+            } else {
+                action.verify_audiochan = true;
+            }
         }
     });
 }
 
 fn clearance_row(ui: &mut Ui, style: &VisualStyle, host: &str, connected: bool) -> bool {
-    let mut cleared = false;
+    let mut clicked = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let status = if connected {
-            "Connected"
-        } else {
-            "Not connected"
-        };
-        let btn_w = if connected { 74.0 } else { 0.0 };
-        let text_w = (ui.available_width() - btn_w - if connected { 8.0 } else { 0.0 }).max(80.0);
+        let btn_w = 78.0;
+        let text_w = (ui.available_width() - btn_w - 8.0).max(100.0);
         ui.allocate_ui_with_layout(
-            vec2(text_w, 34.0),
-            egui::Layout::left_to_right(egui::Align::Center),
+            vec2(text_w, 38.0),
+            egui::Layout::top_down(egui::Align::Min),
             |ui| {
                 ui.label(
                     egui::RichText::new(host)
                         .font(TypeScale::body_medium())
                         .color(style.colors.on_surface),
                 );
-                ui.add_space(8.0);
                 ui.label(
-                    egui::RichText::new(status)
-                        .font(TypeScale::label_medium())
-                        .color(if connected {
-                            style.colors.primary
-                        } else {
-                            style.colors.on_surface_variant
-                        }),
+                    egui::RichText::new(if connected {
+                        "Clearance saved"
+                    } else {
+                        "No clearance saved"
+                    })
+                    .font(TypeScale::body_small())
+                    .color(if connected {
+                        style.colors.primary
+                    } else {
+                        style.colors.on_surface_variant
+                    }),
                 );
             },
         );
+        ui.add_space(8.0);
         if connected {
-            ui.add_space(8.0);
-            if mini_outlined_button(ui, style, "Clear", btn_w) {
-                cleared = true;
+            if outlined_pill_button(ui, style, None, "Clear", btn_w) {
+                clicked = true;
             }
+        } else if primary_pill_button(ui, style, "Verify", btn_w, 36.0) {
+            clicked = true;
         }
     });
-    cleared
+    clicked
 }
 
-fn mini_outlined_button(ui: &mut Ui, style: &VisualStyle, label: &str, width: f32) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
-    let bg = if resp.hovered() {
-        style.colors.on_surface.linear_multiply(0.06)
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(rect, CornerRadius::same(16), bg);
-    ui.painter().rect_stroke(
-        rect,
-        CornerRadius::same(16),
-        Stroke::new(1.0_f32, style.colors.outline),
-        egui::StrokeKind::Inside,
-    );
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        TypeScale::label_medium(),
-        style.colors.on_surface,
-    );
-    resp.clicked()
-}
-
-fn draw_cross_device_sync(ui: &mut Ui, style: &VisualStyle, action: &mut SettingsAction) {
-    settings_card(ui, style, Icon::Sync, "Cross-device sync", |ui| {
-        ui.label(
-            egui::RichText::new("Zero-knowledge sync via GitHub Gist or WebDAV with LWW CRDT merge.")
-                .font(TypeScale::body_small())
-                .color(style.colors.on_surface_variant),
-        );
-        ui.add_space(12.0);
-        if outlined_pill_button(ui, style, Some(Icon::Sync), "Configure sync") {
+fn draw_cross_device_sync(
+    ui: &mut Ui,
+    style: &VisualStyle,
+    ui_state: &mut SettingsUiState<'_>,
+    action: &mut SettingsAction,
+) {
+    settings_card(ui, style, |ui| {
+        let subtitle = if ui_state.sync_enabled {
+            match ui_state.sync_backend {
+                SyncBackendType::GitHubGist => "Enabled · GitHub Gist",
+                SyncBackendType::WebDav => "Enabled · HTTP / WebDAV",
+                SyncBackendType::None => "Not configured",
+            }
+        } else {
+            "Not configured"
+        };
+        if card_header(
+            ui,
+            style,
+            Icon::Sync,
+            "Cross-device sync",
+            Some(subtitle),
+            Some(HeaderTrailing::TextLink("Configure")),
+        ) {
             action.open_sync = true;
         }
-    });
-}
 
-fn draw_encrypted_backup(ui: &mut Ui, style: &VisualStyle, action: &mut SettingsAction) {
-    settings_card(ui, style, Icon::Lock, "Encrypted backup", |ui| {
-        ui.label(
-            egui::RichText::new("Export or import DAWNGASM-ENC-V1 archives (Argon2id + XChaCha20-Poly1305).")
-                .font(TypeScale::body_small())
-                .color(style.colors.on_surface_variant),
-        );
-        ui.add_space(12.0);
-        if outlined_pill_button(ui, style, Some(Icon::Lock), "Manage backup") {
-            action.open_backup = true;
-        }
-    });
-}
+        section_hairline(ui, style);
 
-fn draw_about(ui: &mut Ui, style: &VisualStyle, action: &mut SettingsAction) {
-    settings_card(ui, style, Icon::Info, "About", |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(
-                egui::RichText::new("Dawngasm v2.4.0 · Pure Rust")
-                    .font(TypeScale::body_medium())
-                    .color(style.colors.on_surface_variant),
-            );
-            ui.add_space(12.0);
-            if outlined_pill_button(ui, style, None, "Check for updates") {
-                action.check_updates = true;
+            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+            let is_gist = ui_state.sync_backend == SyncBackendType::GitHubGist;
+            if selectable_pill(ui, style, "GitHub Gist", is_gist) {
+                action.set_sync_backend = Some(SyncBackendType::GitHubGist);
             }
-            ui.add_space(8.0);
-            if outlined_pill_button(ui, style, None, "Refresh feed") {
-                action.refresh_feed = true;
+            if selectable_pill(ui, style, "HTTP / WebDAV", !is_gist) {
+                action.set_sync_backend = Some(SyncBackendType::WebDav);
+            }
+        });
+
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            if outlined_pill_button(ui, style, None, "Sync now", 104.0) {
+                action.sync_now = true;
+            }
+            if ui_state.sync_enabled {
+                ui.add_space(14.0);
+                if text_link_button(ui, style, "Disable") {
+                    action.disable_sync = true;
+                }
             }
         });
     });
 }
 
-fn settings_card(
+fn draw_encrypted_backup(
+    ui: &mut Ui,
+    style: &VisualStyle,
+    ui_state: &mut SettingsUiState<'_>,
+    action: &mut SettingsAction,
+) {
+    settings_card(ui, style, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let seg_w = 122.0;
+            let left_w = (ui.available_width() - seg_w - 8.0).max(120.0);
+            ui.allocate_ui_with_layout(
+                vec2(left_w, 40.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    let (badge, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
+                    ui.painter()
+                        .circle_filled(badge.center(), 19.0, style.colors.primary_container);
+                    draw_icon(
+                        ui.painter(),
+                        Icon::Lock,
+                        badge.center(),
+                        18.0,
+                        style.colors.on_primary_container,
+                    );
+                    ui.add_space(10.0);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        ui.label(
+                            egui::RichText::new("Encrypted backup")
+                                .font(TypeScale::title_medium())
+                                .color(style.colors.on_surface),
+                        );
+                        ui.label(
+                            egui::RichText::new("Tracks, history & tags.")
+                                .font(TypeScale::body_small())
+                                .color(style.colors.on_surface_variant),
+                        );
+                    });
+                },
+            );
+            ui.add_space(8.0);
+            // Export | Import segmented pill toggle (exact match to pd9afl.png)
+            let (seg_rect, _) = ui.allocate_exact_size(vec2(seg_w, 32.0), Sense::hover());
+            ui.painter()
+                .rect_filled(seg_rect, CornerRadius::same(16), style.colors.surface_container_high);
+            let half = seg_w * 0.5;
+            let exp_rect = Rect::from_min_size(seg_rect.min, vec2(half, 32.0));
+            let imp_rect = Rect::from_min_size(pos2(seg_rect.left() + half, seg_rect.top()), vec2(half, 32.0));
+            let exp_resp = ui.interact(exp_rect, egui::Id::new("bk_exp"), Sense::click());
+            let imp_resp = ui.interact(imp_rect, egui::Id::new("bk_imp"), Sense::click());
+            let active_rect = if *ui_state.backup_is_import { imp_rect } else { exp_rect };
+            ui.painter()
+                .rect_filled(active_rect.shrink(2.0), CornerRadius::same(14), style.colors.primary);
+            ui.painter().text(
+                exp_rect.center(),
+                Align2::CENTER_CENTER,
+                "Export",
+                TypeScale::label_medium(),
+                if !*ui_state.backup_is_import {
+                    style.colors.on_primary
+                } else {
+                    style.colors.on_surface_variant
+                },
+            );
+            ui.painter().text(
+                imp_rect.center(),
+                Align2::CENTER_CENTER,
+                "Import",
+                TypeScale::label_medium(),
+                if *ui_state.backup_is_import {
+                    style.colors.on_primary
+                } else {
+                    style.colors.on_surface_variant
+                },
+            );
+            if exp_resp.clicked() {
+                *ui_state.backup_is_import = false;
+            }
+            if imp_resp.clicked() {
+                *ui_state.backup_is_import = true;
+            }
+        });
+
+        ui.add_space(12.0);
+        let w = ui.available_width();
+        pill_text_input(ui, style, ui_state.backup_password, "Backup password", w);
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let primary_lbl = if *ui_state.backup_is_import {
+                "Import"
+            } else {
+                "Save file"
+            };
+            if primary_pill_button(ui, style, primary_lbl, 94.0, 38.0) {
+                if *ui_state.backup_is_import {
+                    action.import_backup = true;
+                } else {
+                    action.export_backup = true;
+                }
+            }
+            ui.add_space(8.0);
+            if outlined_pill_button(ui, style, None, "Copy text", 94.0) {
+                action.copy_backup = true;
+            }
+        });
+    });
+}
+
+fn draw_about(
+    ui: &mut Ui,
+    style: &VisualStyle,
+    auto_update_enabled: bool,
+    action: &mut SettingsAction,
+) {
+    settings_card(ui, style, |ui| {
+        if card_header(
+            ui,
+            style,
+            Icon::Info,
+            "Dawngasm",
+            Some("Version 2.4.0"),
+            Some(HeaderTrailing::OutlinedButton("Check updates")),
+        ) {
+            action.check_updates = true;
+        }
+        section_hairline(ui, style);
+        if switch_row(
+            ui,
+            style,
+            "auto_updates",
+            "Check for updates on launch",
+            if auto_update_enabled {
+                "Enabled · GitHub releases"
+            } else {
+                "Disabled · Manual only"
+            },
+            auto_update_enabled,
+        ) {
+            action.toggle_auto_update = true;
+        }
+    });
+}
+
+enum HeaderTrailing<'a> {
+    Count(&'a str),
+    TextLink(&'a str),
+    OutlinedButton(&'a str),
+}
+
+fn card_header(
     ui: &mut Ui,
     style: &VisualStyle,
     icon: Icon,
     title: &str,
-    content: impl FnOnce(&mut Ui),
-) {
+    subtitle: Option<&str>,
+    trailing: Option<HeaderTrailing<'_>>,
+) -> bool {
+    let mut clicked = false;
+    let right_w = match trailing {
+        Some(HeaderTrailing::Count(_)) => 38.0,
+        Some(HeaderTrailing::TextLink(_)) => 76.0,
+        Some(HeaderTrailing::OutlinedButton(_)) => 116.0,
+        None => 0.0,
+    };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let left_w = (ui.available_width() - right_w - if right_w > 0.0 { 8.0 } else { 0.0 }).max(110.0);
+        ui.allocate_ui_with_layout(
+            vec2(left_w, 40.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let (badge, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
+                ui.painter()
+                    .circle_filled(badge.center(), 19.0, style.colors.primary_container);
+                draw_icon(
+                    ui.painter(),
+                    icon,
+                    badge.center(),
+                    18.0,
+                    style.colors.on_primary_container,
+                );
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    ui.label(
+                        egui::RichText::new(title)
+                            .font(TypeScale::title_medium())
+                            .color(style.colors.on_surface),
+                    );
+                    if let Some(sub) = subtitle {
+                        ui.label(
+                            egui::RichText::new(sub)
+                                .font(TypeScale::body_small())
+                                .color(style.colors.on_surface_variant),
+                        );
+                    }
+                });
+            },
+        );
+        if let Some(tr) = trailing {
+            ui.add_space(8.0);
+            match tr {
+                HeaderTrailing::Count(c) => {
+                    let (r, _) = ui.allocate_exact_size(vec2(right_w, 24.0), Sense::hover());
+                    ui.painter().rect_filled(r, CornerRadius::same(12), style.colors.surface_container_highest);
+                    ui.painter().text(
+                        r.center(),
+                        Align2::CENTER_CENTER,
+                        c,
+                        TypeScale::label_medium(),
+                        style.colors.on_surface_variant,
+                    );
+                }
+                HeaderTrailing::TextLink(lbl) => {
+                    if text_link_button(ui, style, lbl) {
+                        clicked = true;
+                    }
+                }
+                HeaderTrailing::OutlinedButton(lbl) => {
+                    if outlined_pill_button(ui, style, None, lbl, right_w) {
+                        clicked = true;
+                    }
+                }
+            }
+        }
+    });
+    clicked
+}
+
+fn settings_card(ui: &mut Ui, style: &VisualStyle, content: impl FnOnce(&mut Ui)) {
     let w = ui.available_width();
     let frame = egui::Frame::NONE
         .fill(style.colors.surface_container_low)
-        .corner_radius(CornerRadius::same(28))
+        .corner_radius(CornerRadius::same(26))
         .stroke(if style.is_prototype {
             Stroke::new(1.0_f32, style.border_subtle)
         } else {
             Stroke::NONE
         })
-        .inner_margin(egui::Margin::symmetric(18, 16));
+        .inner_margin(egui::Margin::symmetric(16, 14));
     frame.show(ui, |ui| {
-        ui.set_min_width((w - 36.0).max(160.0));
-        ui.set_max_width((w - 36.0).max(160.0));
-        ui.horizontal(|ui| {
-            let (badge, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
-            ui.painter()
-                .circle_filled(badge.center(), 19.0, style.colors.primary_container);
-            draw_icon(
-                ui.painter(),
-                icon,
-                badge.center(),
-                18.0,
-                style.colors.on_primary_container,
-            );
-            ui.add_space(10.0);
-            ui.label(
-                egui::RichText::new(title)
-                    .font(TypeScale::title_medium())
-                    .color(style.colors.on_surface),
-            );
-        });
-        ui.add_space(10.0);
+        ui.set_min_width((w - 32.0).max(160.0));
+        ui.set_max_width((w - 32.0).max(160.0));
         content(ui);
     });
 }
@@ -511,9 +775,8 @@ fn theme_option_card(
     wide_layout: bool,
     width: f32,
 ) -> bool {
-    let h = 62.0;
+    let h = 60.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
-    // Press-scale spring for expressive M3 feel (stops repainting when settled).
     let dt = ui.input(|i| i.stable_dt);
     let scale_id = egui::Id::new(("theme_opt_scale", option as u8));
     let mut scale_anim = ui
@@ -531,7 +794,7 @@ fn theme_option_card(
         }
         ui.ctx().data_mut(|d| d.insert_temp(scale_id, scale_anim));
     }
-    let rect = egui::Rect::from_center_size(rect.center(), rect.size() * scale_anim.value);
+    let rect = Rect::from_center_size(rect.center(), rect.size() * scale_anim.value);
 
     let bg = if selected {
         style.colors.surface_container_high
@@ -545,25 +808,25 @@ fn theme_option_card(
     } else {
         style.colors.outline_variant.linear_multiply(0.5)
     };
-    let border_w = if selected { 1.5_f32 } else { 1.0_f32 };
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(18), bg);
     painter.rect_stroke(
         rect,
         CornerRadius::same(18),
-        Stroke::new(border_w, border_col),
+        Stroke::new(if selected { 1.5_f32 } else { 1.0_f32 }, border_col),
         egui::StrokeKind::Inside,
     );
 
-    // ThemeSwatch (two-tone circle matching SettingsScreen.kt)
+    // Exact two-overlapping-circles ThemeSwatch from mnun3b.png!
     let sw_center = pos2(rect.left() + 26.0, rect.center().y);
-    let (sw_bg, sw_accent) = match option {
-        AppTheme::Pink => (hex(0xFFF0F3), hex(0xB01E5B)),
-        AppTheme::Saikou => (hex(0x0E0C0C), hex(0xF58FBA)),
+    let (ring_bg, c1, c2) = match option {
+        AppTheme::Pink => (hex(0x22191B), hex(0xFFB1C8), hex(0x8E1B52)),
+        AppTheme::Saikou => (hex(0x0E0C0C), hex(0xF58FBA), hex(0xFF007F)),
     };
-    painter.circle_filled(sw_center, 13.0, sw_bg);
-    painter.circle_filled(pos2(sw_center.x + 4.0, sw_center.y - 3.0), 6.0, sw_accent);
-    painter.circle_stroke(sw_center, 13.0, Stroke::new(1.0_f32, style.colors.outline_variant));
+    painter.circle_filled(sw_center, 14.0, ring_bg);
+    painter.circle_filled(pos2(sw_center.x - 4.0, sw_center.y), 6.5, c1);
+    painter.circle_filled(pos2(sw_center.x + 4.0, sw_center.y), 6.5, c2);
+    painter.circle_stroke(sw_center, 14.0, Stroke::new(1.0_f32, style.colors.outline_variant));
 
     let text_x = rect.left() + 48.0;
     painter.text(
@@ -582,23 +845,15 @@ fn theme_option_card(
     );
 
     if selected && wide_layout && width > 180.0 {
-        let badge_galley = painter.layout_no_wrap(
+        let g = painter.layout_no_wrap(
             "Active".to_string(),
             egui::FontId::proportional(11.0),
             style.colors.on_primary,
         );
-        let bw = badge_galley.size().x + 14.0;
-        let bh = 20.0;
-        let brect = egui::Rect::from_center_size(
-            pos2(rect.right() - bw * 0.5 - 10.0, rect.center().y),
-            vec2(bw, bh),
-        );
+        let bw = g.size().x + 14.0;
+        let brect = Rect::from_center_size(pos2(rect.right() - bw * 0.5 - 10.0, rect.center().y), vec2(bw, 20.0));
         painter.rect_filled(brect, CornerRadius::same(10), style.colors.primary);
-        painter.galley(
-            brect.center() - badge_galley.size() * 0.5,
-            badge_galley,
-            style.colors.on_primary,
-        );
+        painter.galley(brect.center() - g.size() * 0.5, g, style.colors.on_primary);
     }
 
     resp.clicked()
@@ -616,7 +871,6 @@ fn switch_row(
     let h = 44.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
 
-    // Expressive spring slide + thumb morph (0 CPU when settled).
     let dt = ui.input(|i| i.stable_dt);
     let anim_id = egui::Id::new(("m3_switch", id_key));
     let target = if checked { 1.0 } else { 0.0 };
@@ -648,28 +902,12 @@ fn switch_row(
         style.colors.on_surface_variant,
     );
 
-    let track_rect = egui::Rect::from_center_size(
-        pos2(rect.right() - 26.0, rect.center().y),
-        vec2(48.0, 28.0),
-    );
-    let track_bg = crate::anim::lerp_color(
-        style.colors.surface_container_highest,
-        style.colors.primary,
-        t,
-    );
+    let track_rect = Rect::from_center_size(pos2(rect.right() - 26.0, rect.center().y), vec2(48.0, 28.0));
+    let track_bg = crate::anim::lerp_color(style.colors.surface_container_highest, style.colors.primary, t);
     painter.rect_filled(track_rect, CornerRadius::same(14), track_bg);
     if t < 0.99 {
-        let border_col = crate::anim::lerp_color(
-            style.colors.outline,
-            Color32::TRANSPARENT,
-            t,
-        );
-        painter.rect_stroke(
-            track_rect,
-            CornerRadius::same(14),
-            Stroke::new(1.5_f32, border_col),
-            egui::StrokeKind::Inside,
-        );
+        let border_col = crate::anim::lerp_color(style.colors.outline, Color32::TRANSPARENT, t);
+        painter.rect_stroke(track_rect, CornerRadius::same(14), Stroke::new(1.5_f32, border_col), egui::StrokeKind::Inside);
     }
     let knob_x = (track_rect.left() + 14.0) + (track_rect.width() - 28.0) * anim.value.clamp(-0.08, 1.08);
     let knob_r = 7.5 + 3.0 * t + if resp.is_pointer_button_down_on() { 1.5 } else { 0.0 };
@@ -679,14 +917,93 @@ fn switch_row(
     resp.clicked()
 }
 
+fn tag_chip(ui: &mut Ui, style: &VisualStyle, tag: &str) -> bool {
+    let label = format!("  {tag}  ×  ");
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(TypeScale::label_medium())
+                .color(style.colors.on_surface),
+        )
+        .corner_radius(CornerRadius::same(14))
+        .fill(style.colors.surface_container_high)
+        .stroke(Stroke::NONE)
+        .min_size(vec2(0.0, 30.0)),
+    )
+    .clicked()
+}
+
+fn secondary_chip(ui: &mut Ui, style: &VisualStyle, label: &str) -> bool {
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(TypeScale::label_medium())
+                .color(style.colors.on_secondary_container),
+        )
+        .corner_radius(CornerRadius::same(14))
+        .fill(style.colors.secondary_container)
+        .stroke(Stroke::new(1.0_f32, style.colors.outline_variant))
+        .min_size(vec2(0.0, 28.0)),
+    )
+    .clicked()
+}
+
+fn outlined_small_chip(ui: &mut Ui, style: &VisualStyle, label: &str) -> bool {
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(TypeScale::label_medium())
+                .color(style.colors.on_surface_variant),
+        )
+        .corner_radius(CornerRadius::same(14))
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::new(1.0_f32, style.colors.outline_variant))
+        .min_size(vec2(0.0, 30.0)),
+    )
+    .clicked()
+}
+
+fn selectable_pill(ui: &mut Ui, style: &VisualStyle, label: &str, selected: bool) -> bool {
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label)
+                .font(TypeScale::label_medium())
+                .color(if selected {
+                    style.colors.on_surface
+                } else {
+                    style.colors.on_surface_variant
+                }),
+        )
+        .corner_radius(CornerRadius::same(16))
+        .fill(if selected {
+            style.colors.surface_container_high
+        } else {
+            Color32::TRANSPARENT
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            if selected {
+                style.colors.outline
+            } else {
+                style.colors.outline_variant
+            },
+        ))
+        .min_size(vec2(0.0, 32.0)),
+    )
+    .clicked()
+}
+
+fn text_link_button(ui: &mut Ui, style: &VisualStyle, label: &str) -> bool {
+    let g = ui.painter().layout_no_wrap(label.to_string(), TypeScale::label_large(), style.colors.primary);
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 8.0, 28.0), Sense::click());
+    ui.painter().galley(r.center() - g.size() * 0.5, g, style.colors.primary);
+    resp.clicked()
+}
+
 fn section_hairline(ui: &mut Ui, style: &VisualStyle) {
     ui.add_space(10.0);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(
-        line,
-        0.0,
-        style.colors.outline_variant.linear_multiply(0.55),
-    );
+    ui.painter().rect_filled(line, 0.0, style.colors.outline_variant.linear_multiply(0.5));
     ui.add_space(10.0);
 }
 
@@ -722,23 +1039,17 @@ fn pill_text_input(
         .inner
 }
 
-fn primary_pill_button(ui: &mut Ui, style: &VisualStyle, label: &str, min_w: f32) -> bool {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_string(), TypeScale::label_large(), style.colors.on_primary);
-    let w = (galley.size().x + 36.0).max(min_w).min(ui.available_width());
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 40.0), Sense::click());
+fn primary_pill_button(ui: &mut Ui, style: &VisualStyle, label: &str, min_w: f32, h: f32) -> bool {
+    let g = ui.painter().layout_no_wrap(label.to_string(), TypeScale::label_large(), style.colors.on_primary);
+    let w = (g.size().x + 28.0).max(min_w).min(ui.available_width());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let fill = if resp.hovered() {
         crate::anim::lerp_color(style.colors.primary, style.colors.on_primary, 0.08)
     } else {
         style.colors.primary
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(20), fill);
-    ui.painter().galley(
-        rect.center() - galley.size() * 0.5,
-        galley,
-        style.colors.on_primary,
-    );
+    ui.painter().rect_filled(rect, CornerRadius::same((h * 0.5) as u8), fill);
+    ui.painter().galley(rect.center() - g.size() * 0.5, g, style.colors.on_primary);
     resp.clicked()
 }
 
@@ -747,40 +1058,24 @@ fn outlined_pill_button(
     style: &VisualStyle,
     icon: Option<Icon>,
     label: &str,
+    min_w: f32,
 ) -> bool {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_string(), TypeScale::label_large(), style.colors.on_surface);
-    let icon_space = if icon.is_some() { 24.0 } else { 0.0 };
-    let w = (galley.size().x + icon_space + 32.0).min(ui.available_width()).max(96.0);
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 40.0), Sense::click());
+    let g = ui.painter().layout_no_wrap(label.to_string(), TypeScale::label_large(), style.colors.on_surface);
+    let icon_space = if icon.is_some() { 22.0 } else { 0.0 };
+    let w = (g.size().x + icon_space + 26.0).max(min_w).min(ui.available_width());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 38.0), Sense::click());
     let bg = if resp.hovered() {
         style.colors.on_surface.linear_multiply(0.06)
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(20), bg);
-    ui.painter().rect_stroke(
-        rect,
-        CornerRadius::same(20),
-        Stroke::new(1.0_f32, style.colors.outline),
-        egui::StrokeKind::Inside,
-    );
-    let total_w = icon_space + galley.size().x;
+    ui.painter().rect_filled(rect, CornerRadius::same(19), bg);
+    ui.painter().rect_stroke(rect, CornerRadius::same(19), Stroke::new(1.0_f32, style.colors.outline), egui::StrokeKind::Inside);
+    let total_w = icon_space + g.size().x;
     let start_x = rect.center().x - total_w * 0.5;
     if let Some(ic) = icon {
-        draw_icon(
-            ui.painter(),
-            ic,
-            pos2(start_x + 8.0, rect.center().y),
-            16.0,
-            style.colors.on_surface,
-        );
+        draw_icon(ui.painter(), ic, pos2(start_x + 7.0, rect.center().y), 15.0, style.colors.on_surface);
     }
-    ui.painter().galley(
-        pos2(start_x + icon_space, rect.center().y - galley.size().y * 0.5),
-        galley,
-        style.colors.on_surface,
-    );
+    ui.painter().galley(pos2(start_x + icon_space, rect.center().y - g.size().y * 0.5), g, style.colors.on_surface);
     resp.clicked()
 }
