@@ -129,8 +129,19 @@ jobs:
       - name: Build Android APK
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_static -C link-arg=-lc++abi"
         run: cargo apk build --release -p dawngasm-app --lib --features hardware-audio
+      - name: Verify no undefined C++ runtime symbols in APK .so
+        run: |
+          SO_TMP="$(mktemp)"
+          unzip -p rust/target/release/apk/dawngasm.apk lib/arm64-v8a/libdawngasm_app.so > "$SO_TMP"
+          if nm -D -u "$SO_TMP" | grep -E '__cxa_|_ZTV|_ZTI'; then
+            echo "::error::Found unresolved C++ runtime symbols in libdawngasm_app.so!"
+            rm -f "$SO_TMP"
+            exit 1
+          fi
+          echo "Verified: zero unresolved C++ runtime symbols in libdawngasm_app.so"
+          rm -f "$SO_TMP"
       - name: Re-sign APK with repository key alias if provided
         env:
           KEYSTORE_PASSWORD: ${{ secrets.DAWNGASM_KEYSTORE_PASSWORD }}
