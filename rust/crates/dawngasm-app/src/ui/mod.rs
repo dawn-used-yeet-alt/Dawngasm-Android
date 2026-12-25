@@ -72,6 +72,7 @@ pub struct DawngasmApp {
     blocked_tags_expanded: bool,
     backup_is_import: bool,
     auto_update_enabled: bool,
+    last_ime_visible: bool,
 }
 
 impl DawngasmApp {
@@ -152,6 +153,7 @@ impl DawngasmApp {
             blocked_tags_expanded: false,
             backup_is_import: false,
             auto_update_enabled: true,
+            last_ime_visible: false,
         };
         let req = app.state.search_request();
         app.spawn_search(req, 0);
@@ -1505,6 +1507,13 @@ impl eframe::App for DawngasmApp {
 
         if let Some(ref msg) = self.state.message {
             dialogs::toast_overlay(ctx, &style, msg, screen);
+        }
+
+        // Sync Android soft keyboard with egui TextEdit focus.
+        let wants_ime = ctx.wants_keyboard_input() || ctx.output(|o| o.ime.is_some());
+        if wants_ime != self.last_ime_visible {
+            self.last_ime_visible = wants_ime;
+            crate::set_soft_keyboard_visible(wants_ime);
         }
     }
 }

@@ -311,18 +311,32 @@ pub fn install_fonts(ctx: &egui::Context) {
         "roboto_bold".to_owned(),
         egui::FontData::from_static(include_bytes!("../assets/fonts/Roboto-Bold.ttf")).into(),
     );
+    fonts.font_data.insert(
+        "noto_emoji".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/NotoEmoji-Regular.ttf")).into(),
+    );
 
-    // Replace default Proportional with Roboto-Regular (keeping egui's fallback fonts at the tail).
+    // Replace default Proportional with Roboto-Regular + NotoEmoji vector fallback.
     let prop = fonts
         .families
         .entry(egui::FontFamily::Proportional)
         .or_default();
     prop.insert(0, "roboto_regular".to_owned());
+    prop.insert(1, "noto_emoji".to_owned());
 
     // Dedicated Medium and Bold families matching Type.kt weights.
-    let mut medium_family = vec!["roboto_medium".to_owned(), "roboto_regular".to_owned()];
-    let mut bold_family = vec!["roboto_bold".to_owned(), "roboto_medium".to_owned(), "roboto_regular".to_owned()];
-    for f in prop.iter().skip(1) {
+    let mut medium_family = vec![
+        "roboto_medium".to_owned(),
+        "roboto_regular".to_owned(),
+        "noto_emoji".to_owned(),
+    ];
+    let mut bold_family = vec![
+        "roboto_bold".to_owned(),
+        "roboto_medium".to_owned(),
+        "roboto_regular".to_owned(),
+        "noto_emoji".to_owned(),
+    ];
+    for f in prop.iter().skip(2) {
         medium_family.push(f.clone());
         bold_family.push(f.clone());
     }

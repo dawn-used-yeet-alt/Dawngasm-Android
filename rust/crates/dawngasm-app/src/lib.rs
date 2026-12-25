@@ -23,6 +23,24 @@ pub fn run_desktop() -> eframe::Result<()> {
     )
 }
 
+#[cfg(target_os = "android")]
+static ANDROID_APP: std::sync::OnceLock<winit::platform::android::activity::AndroidApp> =
+    std::sync::OnceLock::new();
+
+/// Shows or hides the Android soft keyboard when an egui `TextEdit` gains or loses focus.
+pub fn set_soft_keyboard_visible(visible: bool) {
+    #[cfg(target_os = "android")]
+    if let Some(app) = ANDROID_APP.get() {
+        if visible {
+            app.show_soft_input(true);
+        } else {
+            app.hide_soft_input(true);
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = visible;
+}
+
 /// Android `NativeActivity` entry point.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -36,6 +54,7 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
         log::error!("Dawngasm panic: {info}");
     }));
     log::info!("Starting Dawngasm on Android");
+    let _ = ANDROID_APP.set(app.clone());
 
     let mut options = eframe::NativeOptions {
         persistence_path: app
