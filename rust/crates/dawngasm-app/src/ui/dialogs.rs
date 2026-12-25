@@ -319,43 +319,53 @@ pub fn update_dialog(
 }
 
 pub fn toast_overlay(ctx: &egui::Context, style: &VisualStyle, msg: &UiMessage, screen: Rect) {
-    let galley = ctx.fonts(|f| {
-        f.layout_no_wrap(
-            msg.text.clone(),
-            TypeScale::body_medium(),
-            if msg.is_error {
-                style.colors.on_error_container
-            } else {
-                style.colors.on_primary_container
-            },
-        )
-    });
-    let w = (galley.size().x + 36.0).min(screen.width() - 32.0);
-    let rect = Rect::from_center_size(
-        pos2(screen.center().x, screen.top() + Dimens::DESKTOP_TOP_BAR_HEIGHT + 44.0),
-        vec2(w, 40.0),
+    let fg = if msg.is_error {
+        style.colors.on_error_container
+    } else {
+        style.colors.on_primary_container
+    };
+    let bg = if msg.is_error {
+        style.colors.error_container
+    } else {
+        style.colors.primary_container
+    };
+    let max_text_w = (screen.width() - 64.0).max(160.0);
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap = egui::text::TextWrapping {
+        max_width: max_text_w,
+        max_rows: 3,
+        break_anywhere: false,
+        overflow_character: Some('…'),
+    };
+    job.halign = egui::Align::Center;
+    job.append(
+        &msg.text,
+        0.0,
+        egui::TextFormat::simple(TypeScale::body_medium(), fg),
     );
+    let galley = ctx.fonts(|f| f.layout_job(job));
+    let w = (galley.size().x + 36.0).min(screen.width() - 32.0).max(120.0);
+    let h = (galley.size().y + 20.0).max(40.0);
+    let top_y = screen.top()
+        + if cfg!(target_os = "android") {
+            54.0
+        } else {
+            Dimens::DESKTOP_TOP_BAR_HEIGHT + 24.0
+        };
+    let rect = Rect::from_center_size(pos2(screen.center().x, top_y + h * 0.5), vec2(w, h));
     egui::Area::new(Id::new("toast_overlay"))
         .order(egui::Order::Tooltip)
         .fixed_pos(rect.min)
         .interactable(false)
         .show(ctx, |ui| {
-            let bg = if msg.is_error {
-                style.colors.error_container
-            } else {
-                style.colors.primary_container
-            };
             ui.painter().rect_filled(rect, CornerRadius::same(20), bg);
-            ui.painter().text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                &msg.text,
-                TypeScale::body_medium(),
-                if msg.is_error {
-                    style.colors.on_error_container
-                } else {
-                    style.colors.on_primary_container
-                },
+            ui.painter().galley(
+                pos2(
+                    rect.center().x - galley.size().x * 0.5,
+                    rect.center().y - galley.size().y * 0.5,
+                ),
+                galley,
+                fg,
             );
         });
 }

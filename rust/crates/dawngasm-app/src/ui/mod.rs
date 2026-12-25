@@ -57,12 +57,25 @@ pub struct DawngasmApp {
     library_scrolled: bool,
     dark_mode: bool,
     last_visuals_key: Option<(dawngasm_core::AppTheme, bool)>,
+    prev_tab: NavigationTab,
+    tab_dir: f32,
+    tab_anim: crate::anim::SpringValue,
 }
 
 impl DawngasmApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let prefs = AppPreferences::load();
         let mut state = AppUiState::sample();
+        // Start with live feed instead of mock sample tracks or a fake playing track.
+        state.tracks.clear();
+        state.player.current_track = None;
+        state.player.is_playing = false;
+        state.player.is_loading = false;
+        state.progress = Default::default();
+        state.is_loading = true;
+        state.has_more = false;
+        state.page = 0;
+
         state.theme = prefs.theme;
         state.blocked_tags = prefs.blocked_tags.clone();
         state.media_session_service_enabled = prefs.media_session_service_enabled;
@@ -84,7 +97,7 @@ impl DawngasmApp {
             .unwrap_or(false);
 
         let (tx, rx) = channel();
-        Self {
+        let mut app = Self {
             state,
             prefs,
             api: Arc::new(DawngasmApi::default()),
@@ -107,7 +120,13 @@ impl DawngasmApp {
             library_scrolled: false,
             dark_mode,
             last_visuals_key: None,
-        }
+            prev_tab: NavigationTab::Home,
+            tab_dir: 1.0,
+            tab_anim: crate::anim::SpringValue::new(1.0),
+        };
+        let req = app.state.search_request();
+        app.spawn_search(req, 0);
+        app
     }
 
     fn show_toast(&mut self, ctx: &egui::Context, text: impl Into<String>, is_error: bool) {
@@ -776,13 +795,39 @@ impl eframe::App for DawngasmApp {
                     ui.add_space(top_inset);
                 }
 
+                // Direction-aware Material 3 Expressive tab transition (0 CPU when settled).
+                if self.selected_tab != self.prev_tab {
+                    let ord = |t: NavigationTab| match t {
+                        NavigationTab::Home => 0i32,
+                        NavigationTab::Library => 1i32,
+                        NavigationTab::Settings => 2i32,
+                    };
+                    self.tab_dir = if ord(self.selected_tab) > ord(self.prev_tab) {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                    self.prev_tab = self.selected_tab;
+                    self.tab_anim = crate::anim::SpringValue::new(0.0);
+                }
+                let dt = ctx.input(|i| i.stable_dt);
+                if self.tab_anim.value != 1.0 || self.tab_anim.velocity != 0.0 {
+                    if self.tab_anim.animate_to(1.0, crate::anim::SpringSpec::LOW_BOUNCY_MED_LOW, dt) {
+                        ctx.request_repaint();
+                    }
+                }
+                let tab_t = self.tab_anim.value.clamp(0.0, 1.0);
+                let tab_slide_x = (1.0 - self.tab_anim.value) * self.tab_dir * 34.0;
+
                 let scroll_out = egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_max_width(screen.width());
-                        ui.add_space(if is_desktop { 8.0 } else { 8.0 });
+                        ui.set_opacity(tab_t.max(0.25));
+                        ui.add_space(8.0);
                         ui.horizontal(|ui| {
-                            ui.add_space(left_margin);
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            ui.add_space((left_margin + tab_slide_x).max(0.0));
                             ui.vertical(|ui| {
                                 ui.set_min_width(content_w);
                                 ui.set_max_width(content_w);
@@ -807,6 +852,8 @@ impl eframe::App for DawngasmApp {
                                                 self.state.include_tags.clear();
                                                 self.state.exclude_tags.clear();
                                                 self.state.authors.clear();
+                                                let req = self.state.search_request();
+                                                self.spawn_search(req, 0);
                                             }
                                             ui.add_space(12.0);
                                         }
@@ -819,8 +866,49 @@ impl eframe::App for DawngasmApp {
                                             }
                                             ui.add_space(8.0);
                                         }
-                                        let tracks = self.state.tracks.clone();
-                                        self.draw_track_list(ui, &style, tracks, true, is_desktop);
+                                        if self.state.is_loading && self.state.tracks.is_empty() {
+                                            ui.add_space(24.0);
+                                            ui.vertical_centered(|ui| {
+                                                ui.spinner();
+                                                ui.add_space(8.0);
+                                                ui.label(
+                                                    egui::RichText::new("Loading feed...")
+                                                        .font(TypeScale::body_medium())
+                                                        .color(style.colors.on_surface_variant),
+                                                );
+                                            });
+                                        } else if self.state.tracks.is_empty() && self.state.error.is_some() {
+                                            ui.add_space(28.0);
+                                            ui.vertical_centered(|ui| {
+                                                ui.label(
+                                                    egui::RichText::new("Could not load the feed")
+                                                        .font(TypeScale::title_medium())
+                                                        .color(style.colors.on_surface),
+                                                );
+                                                ui.add_space(6.0);
+                                                if let Some(ref err) = self.state.error {
+                                                    ui.label(
+                                                        egui::RichText::new(err)
+                                                            .font(TypeScale::body_small())
+                                                            .color(style.colors.on_surface_variant),
+                                                    );
+                                                }
+                                                ui.add_space(12.0);
+                                                if ui.button("Retry").clicked() {
+                                                    let req = self.state.search_request();
+                                                    self.spawn_search(req, 0);
+                                                }
+                                            });
+                                        } else {
+                                            let tracks = self.state.tracks.clone();
+                                            self.draw_track_list(ui, &style, tracks, true, is_desktop);
+                                            if self.state.is_loading_more {
+                                                ui.add_space(12.0);
+                                                ui.vertical_centered(|ui| {
+                                                    ui.spinner();
+                                                });
+                                            }
+                                        }
                                     }
                                     NavigationTab::Library => {
                                         if !is_desktop {
@@ -918,7 +1006,21 @@ impl eframe::App for DawngasmApp {
 
                 let scrolled = scroll_out.state.offset.y > 8.0;
                 match self.selected_tab {
-                    NavigationTab::Home => self.home_scrolled = scrolled,
+                    NavigationTab::Home => {
+                        self.home_scrolled = scrolled;
+                        let max_off = (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
+                        if max_off > 40.0
+                            && scroll_out.state.offset.y >= max_off - 280.0
+                            && self.state.has_more
+                            && !self.state.is_loading
+                            && !self.state.is_loading_more
+                            && !self.state.can_go_back
+                        {
+                            let req = self.state.search_request();
+                            let next_page = self.state.page + 1;
+                            self.spawn_search(req, next_page);
+                        }
+                    }
                     NavigationTab::Library => self.library_scrolled = scrolled,
                     NavigationTab::Settings => {}
                 }

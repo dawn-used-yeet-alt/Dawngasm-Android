@@ -51,15 +51,50 @@ pub fn track_card(
     let title_job = build_title_job(track, style, text_w, if is_expanded { 10 } else { 2 });
     let title_galley = ui.painter().layout_job(title_job);
     let meta_h = 18.0;
-    let content_h = (title_galley.size().y + 4.0 + meta_h).max(46.0);
+    let expanded_extra_h = if is_expanded { 38.0 } else { 0.0 };
+    let content_h = (title_galley.size().y + 4.0 + meta_h + expanded_extra_h).max(46.0);
     let card_h = content_h + Dimens::CARD_INNER_VERTICAL_PADDING * 2.0;
 
     let (rect, card_resp) = ui.allocate_exact_size(vec2(avail_w, card_h), Sense::click());
 
-    // Long-press / right-click expands title just like Android combinedClickable.
+    // Long-press (touch/mouse hold ≥ 420ms without scrolling) or right-click expands card.
+    let lp_time_id = Id::new(("track_lp_t", &track.id));
+    let lp_fired_id = Id::new(("track_lp_done", &track.id));
+    let now_time = ui.input(|i| i.time);
+    let mut long_press_consumed = false;
+    if card_resp.is_pointer_button_down_on() {
+        let start_t = ui
+            .ctx()
+            .data_mut(|d| *d.get_temp_mut_or(lp_time_id, now_time));
+        let fired = ui
+            .ctx()
+            .data_mut(|d| *d.get_temp_mut_or(lp_fired_id, false));
+        let dragged = ui.input(|i| i.pointer.delta().length_sq() > 25.0);
+        if dragged {
+            ui.ctx().data_mut(|d| d.insert_temp(lp_time_id, now_time));
+        } else if !fired && now_time - start_t >= 0.42 {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(expand_id, !is_expanded);
+                d.insert_temp(lp_fired_id, true);
+            });
+            long_press_consumed = true;
+        } else if !fired {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+        }
+    } else {
+        ui.ctx().data_mut(|d| {
+            d.remove::<f64>(lp_time_id);
+            let fired = d.get_temp::<bool>(lp_fired_id).unwrap_or(false);
+            if fired {
+                long_press_consumed = true;
+                d.remove::<bool>(lp_fired_id);
+            }
+        });
+    }
     if card_resp.secondary_clicked() {
         ui.ctx()
             .data_mut(|d| d.insert_temp(expand_id, !is_expanded));
+        long_press_consumed = true;
     }
 
     let mut scale_anim: SpringValue = ui
@@ -160,6 +195,60 @@ pub fn track_card(
         toggle_download: false,
         similar: false,
     };
+
+    // Expanded action strip: Similar pill + Collapse hint (for mobile long-press discovery).
+    let mut expanded_btn_clicked = false;
+    if is_expanded {
+        let strip_y = meta_y + meta_h * 0.5 + 8.0;
+        let sim_pill = Rect::from_min_size(pos2(text_x, strip_y), vec2(102.0, 28.0));
+        let sim_pill_resp = ui.interact(sim_pill, Id::new((card_id, "exp_sim")), Sense::click());
+        ui.painter().rect_filled(
+            sim_pill,
+            egui::CornerRadius::same(14),
+            if sim_pill_resp.hovered() {
+                style.colors.primary_container
+            } else {
+                style.colors.secondary_container
+            },
+        );
+        draw_icon(
+            ui.painter(),
+            Icon::Hub,
+            pos2(sim_pill.left() + 18.0, sim_pill.center().y),
+            15.0,
+            style.colors.on_secondary_container,
+        );
+        ui.painter().text(
+            pos2(sim_pill.left() + 33.0, sim_pill.center().y),
+            Align2::LEFT_CENTER,
+            "Similar",
+            TypeScale::label_medium(),
+            style.colors.on_secondary_container,
+        );
+        if sim_pill_resp.clicked() {
+            out.similar = true;
+            expanded_btn_clicked = true;
+        }
+        let col_pill = Rect::from_min_size(pos2(sim_pill.right() + 8.0, strip_y), vec2(78.0, 28.0));
+        let col_resp = ui.interact(col_pill, Id::new((card_id, "exp_col")), Sense::click());
+        ui.painter().rect_stroke(
+            col_pill,
+            egui::CornerRadius::same(14),
+            Stroke::new(1.0_f32, style.colors.outline_variant),
+            egui::StrokeKind::Inside,
+        );
+        ui.painter().text(
+            col_pill.center(),
+            Align2::CENTER_CENTER,
+            "Collapse",
+            TypeScale::label_medium(),
+            style.colors.on_surface_variant,
+        );
+        if col_resp.clicked() {
+            ui.ctx().data_mut(|d| d.insert_temp(expand_id, false));
+            expanded_btn_clicked = true;
+        }
+    }
 
     let mut cur_right = draw_rect.right() - Dimens::CARD_INNER_END_PADDING;
     let btn_y = draw_rect.center().y;
@@ -264,7 +353,13 @@ pub fn track_card(
         }
     }
 
-    if card_resp.clicked() && !out.toggle_download && !out.toggle_save && !out.similar {
+    if card_resp.clicked()
+        && !out.toggle_download
+        && !out.toggle_save
+        && !out.similar
+        && !expanded_btn_clicked
+        && !long_press_consumed
+    {
         out.clicked = true;
     }
 
