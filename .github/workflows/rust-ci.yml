@@ -146,12 +146,21 @@ jobs:
           (cd "$STAGE" && zip -u "$GITHUB_WORKSPACE/rust/target/release/apk/dawngasm.apk" lib/arm64-v8a/libc++_shared.so)
           rm -rf "$STAGE"
           unzip -l rust/target/release/apk/dawngasm.apk
-      - name: Verify libc++_shared.so linkage in APK
+      - name: Verify dynamic linkage in APK (libc.so + libc++_shared.so, no static scudo)
         run: |
           SO_TMP="$(mktemp)"
           unzip -p rust/target/release/apk/dawngasm.apk lib/arm64-v8a/libdawngasm_app.so > "$SO_TMP"
           readelf -d "$SO_TMP" | grep NEEDED
+          readelf -d "$SO_TMP" | grep -q '\[libc\.so\]' || { echo "::error::libc.so missing from NEEDED!"; exit 1; }
+          readelf -d "$SO_TMP" | grep -q '\[libm\.so\]' || { echo "::error::libm.so missing from NEEDED!"; exit 1; }
+          readelf -d "$SO_TMP" | grep -q '\[libdl\.so\]' || { echo "::error::libdl.so missing from NEEDED!"; exit 1; }
+          readelf -d "$SO_TMP" | grep -q '\[libc++_shared\.so\]' || { echo "::error::libc++_shared.so missing from NEEDED!"; exit 1; }
+          if nm -D "$SO_TMP" | grep -q ' T malloc$'; then
+            echo "::error::Static malloc found in libdawngasm_app.so!"
+            exit 1
+          fi
           unzip -l rust/target/release/apk/dawngasm.apk | grep 'libc++_shared.so'
+          echo "Verified: clean dynamic linkage to libc.so, libm.so, libdl.so, and libc++_shared.so"
           rm -f "$SO_TMP"
       - name: Re-sign APK (after bundling libc++_shared.so)
         env:
