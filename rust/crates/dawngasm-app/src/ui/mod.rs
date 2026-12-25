@@ -64,6 +64,11 @@ pub struct DawngasmApp {
     tag_suggestions: Vec<dawngasm_core::TagSuggestion>,
     last_tag_prefix: String,
     tag_query_due: Option<f64>,
+    scroll_offsets: [f32; 3],
+    scroll_vel: f32,
+    scroll_vel_ema: f32,
+    scroll_dragging: bool,
+    scroll_max: [f32; 3],
 }
 
 impl DawngasmApp {
@@ -130,6 +135,11 @@ impl DawngasmApp {
             tag_suggestions: Vec::new(),
             last_tag_prefix: String::new(),
             tag_query_due: None,
+            scroll_offsets: [0.0; 3],
+            scroll_vel: 0.0,
+            scroll_vel_ema: 0.0,
+            scroll_dragging: false,
+            scroll_max: [0.0; 3],
         };
         let req = app.state.search_request();
         app.spawn_search(req, 0);
@@ -817,6 +827,11 @@ impl eframe::App for DawngasmApp {
                 }
 
                 // Direction-aware Material 3 Expressive tab transition (0 CPU when settled).
+                let tab_idx = match self.selected_tab {
+                    NavigationTab::Home => 0usize,
+                    NavigationTab::Library => 1usize,
+                    NavigationTab::Settings => 2usize,
+                };
                 if self.selected_tab != self.prev_tab {
                     let ord = |t: NavigationTab| match t {
                         NavigationTab::Home => 0i32,
@@ -830,8 +845,11 @@ impl eframe::App for DawngasmApp {
                     };
                     self.prev_tab = self.selected_tab;
                     self.tab_anim = crate::anim::SpringValue::new(0.0);
+                    self.scroll_vel = 0.0;
+                    self.scroll_vel_ema = 0.0;
+                    self.scroll_dragging = false;
                 }
-                let dt = ctx.input(|i| i.stable_dt);
+                let dt = ctx.input(|i| i.stable_dt).clamp(0.001, 0.05);
                 if self.tab_anim.value != 1.0 || self.tab_anim.velocity != 0.0 {
                     if self.tab_anim.animate_to(1.0, crate::anim::SpringSpec::LOW_BOUNCY_MED_LOW, dt) {
                         ctx.request_repaint();
@@ -840,8 +858,98 @@ impl eframe::App for DawngasmApp {
                 let tab_t = self.tab_anim.value.clamp(0.0, 1.0);
                 let tab_slide_x = (1.0 - self.tab_anim.value) * self.tab_dir * 34.0;
 
+                // Kinetic fling momentum scrolling (Android/iOS OverScroller feel, 0 CPU when stopped).
+                let overlay_open = self.search_open
+                    || self.backup_dialog.open
+                    || self.sync_dialog.open
+                    || self.update_prompt.is_some();
+                let scroll_viewport = ui.available_rect_before_wrap();
+                let max_off_prev = self.scroll_max[tab_idx];
+                if !overlay_open {
+                    let (primary_pressed, primary_down, primary_released, pos_opt, delta, wheel_y) =
+                        ctx.input(|i| {
+                            (
+                                i.pointer.primary_pressed(),
+                                i.pointer.primary_down(),
+                                i.pointer.primary_released(),
+                                i.pointer.interact_pos(),
+                                i.pointer.delta(),
+                                i.smooth_scroll_delta.y,
+                            )
+                        });
+                    let inside = pos_opt
+                        .map(|p| scroll_viewport.contains(p))
+                        .unwrap_or(false);
+
+                    // Tap-to-stop active fling immediately.
+                    if primary_pressed && inside {
+                        self.scroll_vel = 0.0;
+                        self.scroll_vel_ema = 0.0;
+                        self.scroll_dragging = true;
+                    }
+                    if primary_down && self.scroll_dragging {
+                        if delta.y.abs() > 0.1 {
+                            self.scroll_offsets[tab_idx] -= delta.y;
+                            let inst_vel = -delta.y / dt;
+                            self.scroll_vel_ema = self.scroll_vel_ema * 0.40 + inst_vel * 0.60;
+                            ctx.request_repaint();
+                        } else {
+                            // Decay velocity if finger rests before lifting.
+                            self.scroll_vel_ema *= (-14.0 * dt).exp();
+                        }
+                    } else if primary_released && self.scroll_dragging {
+                        self.scroll_dragging = false;
+                        let mut v = self.scroll_vel_ema.clamp(-5200.0, 5200.0);
+                        if v.abs() > 260.0 {
+                            v = (v * 1.15).clamp(-5600.0, 5600.0);
+                        }
+                        self.scroll_vel = if v.abs() > 80.0 { v } else { 0.0 };
+                        self.scroll_vel_ema = 0.0;
+                    } else if !primary_down {
+                        self.scroll_dragging = false;
+                    }
+
+                    // Smooth mouse wheel input on desktop (respects Invert scroll direction).
+                    if wheel_y.abs() > 0.01 && inside {
+                        let sign = if is_desktop && self.state.inverse_desktop_scroll {
+                            1.0
+                        } else {
+                            -1.0
+                        };
+                        self.scroll_vel = (self.scroll_vel * 0.35 + wheel_y * sign * 14.0)
+                            .clamp(-4800.0, 4800.0);
+                        ctx.request_repaint();
+                    }
+                } else {
+                    self.scroll_dragging = false;
+                    self.scroll_vel = 0.0;
+                    self.scroll_vel_ema = 0.0;
+                }
+
+                // Coast with smooth exponential deceleration until stopped.
+                if !self.scroll_dragging && self.scroll_vel.abs() > 8.0 {
+                    self.scroll_offsets[tab_idx] += self.scroll_vel * dt;
+                    self.scroll_vel *= (-3.4 * dt).exp();
+                    ctx.request_repaint();
+                } else if !self.scroll_dragging {
+                    self.scroll_vel = 0.0;
+                }
+
+                if max_off_prev > 0.0 {
+                    let clamped = self.scroll_offsets[tab_idx].clamp(0.0, max_off_prev);
+                    if (clamped - self.scroll_offsets[tab_idx]).abs() > 0.01 {
+                        self.scroll_offsets[tab_idx] = clamped;
+                        self.scroll_vel = 0.0;
+                    }
+                } else if self.scroll_offsets[tab_idx] < 0.0 {
+                    self.scroll_offsets[tab_idx] = 0.0;
+                    self.scroll_vel = 0.0;
+                }
+
                 let scroll_out = egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
+                    .enable_scrolling(false)
+                    .vertical_scroll_offset(self.scroll_offsets[tab_idx])
                     .show(ui, |ui| {
                         ui.set_max_width(screen.width());
                         ui.set_opacity(tab_t.max(0.25));
@@ -1064,11 +1172,21 @@ impl eframe::App for DawngasmApp {
                         });
                     });
 
+                let max_off = (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
+                self.scroll_max[tab_idx] = max_off;
+                if self.scroll_offsets[tab_idx] > max_off {
+                    self.scroll_offsets[tab_idx] = max_off;
+                    self.scroll_vel = 0.0;
+                }
+                // Keep scrollbar-thumb drags in sync.
+                if !self.scroll_dragging && self.scroll_vel == 0.0 && (scroll_out.state.offset.y - self.scroll_offsets[tab_idx]).abs() > 1.0 {
+                    self.scroll_offsets[tab_idx] = scroll_out.state.offset.y.clamp(0.0, max_off);
+                }
+
                 let scrolled = scroll_out.state.offset.y > 8.0;
                 match self.selected_tab {
                     NavigationTab::Home => {
                         self.home_scrolled = scrolled;
-                        let max_off = (scroll_out.content_size.y - scroll_out.inner_rect.height()).max(0.0);
                         if max_off > 40.0
                             && scroll_out.state.offset.y >= max_off - 280.0
                             && self.state.has_more

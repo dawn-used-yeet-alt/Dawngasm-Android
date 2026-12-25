@@ -101,7 +101,8 @@ pub fn track_card(
         .ctx()
         .data_mut(|d| d.get_temp(scale_id))
         .unwrap_or_else(|| SpringValue::new(1.0));
-    let target_scale = if card_resp.is_pointer_button_down_on() {
+    let is_dragging = ui.input(|i| i.pointer.delta().length_sq() > 9.0);
+    let target_scale = if card_resp.is_pointer_button_down_on() && !is_dragging {
         0.985
     } else {
         1.0
