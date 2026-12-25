@@ -202,21 +202,46 @@ pub fn search_sheet(
     draft: &mut SearchDraft,
     is_desktop: bool,
     screen_rect: Rect,
+    open: bool,
 ) -> SearchSheetEvent {
     let mut event = SearchSheetEvent::None;
+    let dt = ctx.input(|i| i.stable_dt);
 
-    let scrim_color = if is_desktop {
+    // Smooth Material 3 Expressive enter/exit spring (0 CPU when settled).
+    let anim_id = Id::new("search_sheet_anim");
+    let target = if open { 1.0 } else { 0.0 };
+    let mut anim = ctx
+        .data_mut(|d| d.get_temp::<SpringValue>(anim_id))
+        .unwrap_or_else(|| SpringValue::new(0.0));
+    if anim.value != target || anim.velocity != 0.0 {
+        if anim.animate_to(target, SpringSpec::LOW_BOUNCY_MED_LOW, dt) {
+            ctx.request_repaint();
+        }
+        ctx.data_mut(|d| d.insert_temp(anim_id, anim));
+    }
+    let t = anim.value.clamp(0.0, 1.05);
+    if !open && anim.value <= 0.005 {
+        return event;
+    }
+
+    let scrim_base = if is_desktop {
         style.desktop_scrim_color
     } else {
         style.scrim_color
     };
+    let scrim_color = Color32::from_rgba_unmultiplied(
+        scrim_base.r(),
+        scrim_base.g(),
+        scrim_base.b(),
+        (scrim_base.a() as f32 * t.clamp(0.0, 1.0)) as u8,
+    );
     egui::Area::new(Id::new("search_scrim"))
         .order(egui::Order::Foreground)
         .fixed_pos(screen_rect.min)
         .show(ctx, |ui| {
             let resp = ui.allocate_rect(screen_rect, Sense::click());
             ui.painter().rect_filled(screen_rect, 0.0, scrim_color);
-            if resp.clicked() {
+            if resp.clicked() && open {
                 event = SearchSheetEvent::Close;
             }
         });
@@ -226,19 +251,27 @@ pub fn search_sheet(
     } else {
         screen_rect.width()
     };
-    let sheet_h = 400.0_f32.min(screen_rect.height() - 80.0);
+    let sheet_h = 420.0_f32.min(screen_rect.height() - 80.0);
     let bottom_pad = if cfg!(target_os = "android") && !is_desktop {
         22.0
     } else {
         0.0
     };
+    let slide_offset = if is_desktop {
+        (1.0 - t) * -28.0
+    } else {
+        (1.0 - t) * (sheet_h + bottom_pad + 32.0)
+    };
     let panel_pos = if is_desktop {
         pos2(
             screen_rect.center().x - panel_w * 0.5,
-            screen_rect.top() + Dimens::DESKTOP_SEARCH_PANEL_TOP_PADDING,
+            screen_rect.top() + Dimens::DESKTOP_SEARCH_PANEL_TOP_PADDING + slide_offset,
         )
     } else {
-        pos2(screen_rect.left(), screen_rect.bottom() - sheet_h - bottom_pad)
+        pos2(
+            screen_rect.left(),
+            screen_rect.bottom() - sheet_h - bottom_pad + slide_offset,
+        )
     };
     let rounding = if is_desktop {
         CornerRadius::same(28)
@@ -251,10 +284,14 @@ pub fn search_sheet(
         }
     };
 
+    let active_dd_id = Id::new("search_active_dropdown");
+    let mut active_dd: Option<u8> = ctx.data_mut(|d| d.get_temp(active_dd_id)).flatten();
+
     egui::Area::new(Id::new("search_panel"))
         .order(egui::Order::Tooltip)
         .fixed_pos(panel_pos)
         .show(ctx, |ui| {
+            let pad_x = 20.0_f32;
             let frame = egui::Frame::NONE
                 .fill(style.colors.surface)
                 .corner_radius(rounding)
@@ -264,15 +301,27 @@ pub fn search_sheet(
                     Stroke::NONE
                 })
                 .inner_margin(egui::Margin {
-                    left: 20,
-                    right: 20,
-                    top: 18,
+                    left: pad_x as i8,
+                    right: pad_x as i8,
+                    top: if is_desktop { 18 } else { 10 },
                     bottom: (20.0 + bottom_pad) as i8,
                 });
             frame.show(ui, |ui| {
-                let inner_w = (panel_w - 40.0).max(240.0);
+                let inner_w = (panel_w - pad_x * 2.0).max(240.0);
                 ui.set_min_width(inner_w);
                 ui.set_max_width(inner_w);
+                ui.spacing_mut().item_spacing.x = 0.0;
+
+                // Material 3 bottom sheet drag handle on mobile
+                if !is_desktop {
+                    let (handle_row, _) = ui.allocate_exact_size(vec2(inner_w, 16.0), Sense::hover());
+                    let pill = Rect::from_center_size(pos2(handle_row.center().x, handle_row.top() + 5.0), vec2(32.0, 4.0));
+                    ui.painter().rect_filled(
+                        pill,
+                        CornerRadius::same(2),
+                        style.colors.on_surface_variant.linear_multiply(0.4),
+                    );
+                }
 
                 // Top full-width pill search input
                 let q_resp = pill_field(
@@ -293,28 +342,40 @@ pub fn search_sheet(
 
                 // Row 1: Block tags | Sort
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         pill_field(ui, style, &mut draft.exclude_tags, "Block tags", col_w, false);
                         ui.add_space(3.0);
-                        ui.label(
-                            egui::RichText::new("eg m4f, m4m")
-                                .font(TypeScale::label_medium())
-                                .color(style.colors.on_surface_variant),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            ui.add_space(14.0);
+                            ui.label(
+                                egui::RichText::new("eg m4f, m4m")
+                                    .font(TypeScale::label_medium())
+                                    .color(style.colors.on_surface_variant),
+                            );
+                        });
                     });
                     ui.add_space(gap);
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         let cur = SearchSyntax::sort_label(&draft.sort);
-                        if pill_dropdown_cycle(ui, style, "Sort", Icon::Sort, cur, col_w) {
-                            let idx = SearchSyntax::SORTS
+                        let dd_rect = pill_dropdown_box(ui, style, "Sort", Icon::Sort, cur, col_w);
+                        if dd_rect.clicked() {
+                            active_dd = if active_dd == Some(1) { None } else { Some(1) };
+                        }
+                        if active_dd == Some(1) {
+                            let opts: Vec<(&str, &str)> = SearchSyntax::SORTS
                                 .iter()
-                                .position(|s| *s == draft.sort)
-                                .unwrap_or(0);
-                            draft.sort =
-                                SearchSyntax::SORTS[(idx + 1) % SearchSyntax::SORTS.len()]
-                                    .to_string();
+                                .map(|s| (*s, SearchSyntax::sort_label(s)))
+                                .collect();
+                            if let Some(chosen) = dropdown_popover(ctx, style, Id::new("dd_sort"), dd_rect.rect, &opts, &draft.sort) {
+                                draft.sort = chosen;
+                                active_dd = None;
+                            }
                         }
                     });
                 });
@@ -323,28 +384,44 @@ pub fn search_sheet(
 
                 // Row 2: Search tags | Window
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         pill_field(ui, style, &mut draft.include_tags, "Search tags", col_w, false);
                         ui.add_space(3.0);
-                        ui.label(
-                            egui::RichText::new("eg f4m, script fill")
-                                .font(TypeScale::label_medium())
-                                .color(style.colors.on_surface_variant),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            ui.add_space(14.0);
+                            ui.label(
+                                egui::RichText::new("eg f4m, script fill")
+                                    .font(TypeScale::label_medium())
+                                    .color(style.colors.on_surface_variant),
+                            );
+                        });
                     });
                     ui.add_space(gap);
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         let cur = SearchSyntax::window_label(&draft.window);
-                        if pill_dropdown_cycle(ui, style, "Window", Icon::Schedule, &cur, col_w) {
-                            let idx = SearchSyntax::WINDOWS
+                        let dd_rect = pill_dropdown_box(ui, style, "Window", Icon::Schedule, &cur, col_w);
+                        if dd_rect.clicked() {
+                            active_dd = if active_dd == Some(2) { None } else { Some(2) };
+                        }
+                        if active_dd == Some(2) {
+                            let owned: Vec<(String, String)> = SearchSyntax::WINDOWS
                                 .iter()
-                                .position(|w| *w == draft.window)
-                                .unwrap_or(1);
-                            draft.window =
-                                SearchSyntax::WINDOWS[(idx + 1) % SearchSyntax::WINDOWS.len()]
-                                    .to_string();
+                                .map(|w| (w.to_string(), SearchSyntax::window_label(w)))
+                                .collect();
+                            let opts: Vec<(&str, &str)> = owned
+                                .iter()
+                                .map(|(k, v)| (k.as_str(), v.as_str()))
+                                .collect();
+                            if let Some(chosen) = dropdown_popover(ctx, style, Id::new("dd_window"), dd_rect.rect, &opts, &draft.window) {
+                                draft.window = chosen;
+                                active_dd = None;
+                            }
                         }
                     });
                 });
@@ -353,74 +430,129 @@ pub fn search_sheet(
 
                 // Row 3: Author | Host
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         pill_field(ui, style, &mut draft.authors, "Author", col_w, false);
                         ui.add_space(3.0);
-                        ui.label(
-                            egui::RichText::new("eg Ivy_WildeVA")
-                                .font(TypeScale::label_medium())
-                                .color(style.colors.on_surface_variant),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            ui.add_space(14.0);
+                            ui.label(
+                                egui::RichText::new("eg Ivy_WildeVA")
+                                    .font(TypeScale::label_medium())
+                                    .color(style.colors.on_surface_variant),
+                            );
+                        });
                     });
                     ui.add_space(gap);
                     ui.vertical(|ui| {
-                        ui.set_width(col_w);
+                        ui.set_min_width(col_w);
+                        ui.set_max_width(col_w);
                         let cur_host = draft
                             .hosts
                             .first()
                             .map(|h| h.as_str())
                             .unwrap_or("All hosts");
-                        if pill_dropdown_cycle(ui, style, "Host", Icon::Waveform, cur_host, col_w) {
-                            let opts = ["", "soundgasm", "whyp", "audiochan", "hotaudio"];
-                            let cur = draft.hosts.first().map(|s| s.as_str()).unwrap_or("");
-                            let idx = opts.iter().position(|o| *o == cur).unwrap_or(0);
-                            let next = opts[(idx + 1) % opts.len()];
-                            draft.hosts = if next.is_empty() {
-                                Vec::new()
-                            } else {
-                                vec![next.to_string()]
-                            };
+                        let dd_rect = pill_dropdown_box(ui, style, "Host", Icon::Waveform, cur_host, col_w);
+                        if dd_rect.clicked() {
+                            active_dd = if active_dd == Some(3) { None } else { Some(3) };
+                        }
+                        if active_dd == Some(3) {
+                            let opts = [
+                                ("", "All hosts"),
+                                ("soundgasm", "soundgasm"),
+                                ("whyp", "whyp"),
+                                ("audiochan", "audiochan"),
+                                ("hotaudio", "hotaudio"),
+                            ];
+                            let cur_val = draft.hosts.first().map(|s| s.as_str()).unwrap_or("");
+                            if let Some(chosen) = dropdown_popover(ctx, style, Id::new("dd_host"), dd_rect.rect, &opts, cur_val) {
+                                draft.hosts = if chosen.is_empty() {
+                                    Vec::new()
+                                } else {
+                                    vec![chosen]
+                                };
+                                active_dd = None;
+                            }
                         }
                     });
                 });
 
-                ui.add_space(20.0);
+                ui.add_space(18.0);
 
-                // Full-width primary Search pill button
-                let (btn_rect, btn_resp) =
-                    ui.allocate_exact_size(vec2(inner_w, 52.0), Sense::click());
-                ui.painter().rect_filled(
-                    btn_rect,
-                    CornerRadius::same(26),
-                    style.colors.primary,
-                );
-                let label = "Search";
-                let galley = ui.painter().layout_no_wrap(
-                    label.to_string(),
-                    TypeScale::label_large(),
-                    style.colors.on_primary,
-                );
-                let total_w = 20.0 + 8.0 + galley.size().x;
-                let sx = btn_rect.center().x - total_w * 0.5;
-                draw_icon(
-                    ui.painter(),
-                    Icon::Search,
-                    pos2(sx + 10.0, btn_rect.center().y),
-                    19.0,
-                    style.colors.on_primary,
-                );
-                ui.painter().galley(
-                    pos2(sx + 28.0, btn_rect.center().y - galley.size().y * 0.5),
-                    galley,
-                    style.colors.on_primary,
-                );
-                if btn_resp.clicked() {
-                    event = SearchSheetEvent::Apply;
-                }
+                // Action row: Clear pill + primary Search pill button
+                let clear_w = 88.0;
+                let btn_gap = 10.0;
+                let search_w = (inner_w - clear_w - btn_gap).max(120.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    let (clr_rect, clr_resp) =
+                        ui.allocate_exact_size(vec2(clear_w, 50.0), Sense::click());
+                    let clr_bg = if clr_resp.hovered() {
+                        style.colors.on_surface.linear_multiply(0.06)
+                    } else {
+                        Color32::TRANSPARENT
+                    };
+                    ui.painter().rect_filled(clr_rect, CornerRadius::same(25), clr_bg);
+                    ui.painter().rect_stroke(
+                        clr_rect,
+                        CornerRadius::same(25),
+                        Stroke::new(1.0_f32, style.colors.outline),
+                        egui::StrokeKind::Inside,
+                    );
+                    ui.painter().text(
+                        clr_rect.center(),
+                        Align2::CENTER_CENTER,
+                        "Clear",
+                        TypeScale::label_large(),
+                        style.colors.on_surface,
+                    );
+                    if clr_resp.clicked() {
+                        event = SearchSheetEvent::ClearAll;
+                        active_dd = None;
+                    }
+
+                    ui.add_space(btn_gap);
+
+                    let (btn_rect, btn_resp) =
+                        ui.allocate_exact_size(vec2(search_w, 50.0), Sense::click());
+                    let s_scale = if btn_resp.is_pointer_button_down_on() { 0.975 } else { 1.0 };
+                    let draw_btn = Rect::from_center_size(btn_rect.center(), btn_rect.size() * s_scale);
+                    ui.painter().rect_filled(
+                        draw_btn,
+                        CornerRadius::same(25),
+                        style.colors.primary,
+                    );
+                    let galley = ui.painter().layout_no_wrap(
+                        "Search".to_string(),
+                        TypeScale::label_large(),
+                        style.colors.on_primary,
+                    );
+                    let total_w = 20.0 + 8.0 + galley.size().x;
+                    let sx = draw_btn.center().x - total_w * 0.5;
+                    draw_icon(
+                        ui.painter(),
+                        Icon::Search,
+                        pos2(sx + 10.0, draw_btn.center().y),
+                        19.0,
+                        style.colors.on_primary,
+                    );
+                    ui.painter().galley(
+                        pos2(sx + 28.0, draw_btn.center().y - galley.size().y * 0.5),
+                        galley,
+                        style.colors.on_primary,
+                    );
+                    if btn_resp.clicked() {
+                        event = SearchSheetEvent::Apply;
+                        active_dd = None;
+                    }
+                });
             });
         });
 
+    ctx.data_mut(|d| d.insert_temp(active_dd_id, active_dd));
     event
 }
 
@@ -470,14 +602,14 @@ fn pill_field(
         .inner
 }
 
-fn pill_dropdown_cycle(
+fn pill_dropdown_box(
     ui: &mut Ui,
     style: &VisualStyle,
     label: &str,
     icon: Icon,
     value: &str,
     width: f32,
-) -> bool {
+) -> egui::Response {
     let h = 48.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
     let painter = ui.painter();
@@ -489,14 +621,21 @@ fn pill_dropdown_cycle(
     );
 
     // Floating label over top-left border (exact Material OutlinedTextField look!)
-    let lbl_galley =
-        painter.layout_no_wrap(label.to_string(), TypeScale::label_medium(), style.colors.on_surface_variant);
+    let lbl_galley = painter.layout_no_wrap(
+        label.to_string(),
+        TypeScale::label_medium(),
+        style.colors.on_surface_variant,
+    );
     let lbl_rect = Rect::from_min_size(
         pos2(rect.left() + 14.0, rect.top() - lbl_galley.size().y * 0.5),
         lbl_galley.size() + vec2(8.0, 0.0),
     );
     painter.rect_filled(lbl_rect, 2.0, style.colors.surface);
-    painter.galley(pos2(lbl_rect.left() + 4.0, lbl_rect.top()), lbl_galley, style.colors.on_surface_variant);
+    painter.galley(
+        pos2(lbl_rect.left() + 4.0, lbl_rect.top()),
+        lbl_galley,
+        style.colors.on_surface_variant,
+    );
 
     draw_icon(
         painter,
@@ -518,10 +657,82 @@ fn pill_dropdown_cycle(
     let cx = rect.right() - 20.0;
     let cy = rect.center().y;
     painter.add(egui::Shape::convex_polygon(
-        vec![pos2(cx - 4.5, cy - 2.0), pos2(cx + 4.5, cy - 2.0), pos2(cx, cy + 3.0)],
+        vec![
+            pos2(cx - 4.5, cy - 2.0),
+            pos2(cx + 4.5, cy - 2.0),
+            pos2(cx, cy + 3.0),
+        ],
         style.colors.on_surface_variant,
         Stroke::NONE,
     ));
 
-    resp.clicked()
+    resp
+}
+
+fn dropdown_popover(
+    ctx: &egui::Context,
+    style: &VisualStyle,
+    id: Id,
+    anchor: Rect,
+    options: &[(&str, &str)],
+    selected: &str,
+) -> Option<String> {
+    let mut picked = None;
+    let row_h = 38.0;
+    let menu_h = options.len() as f32 * row_h + 12.0;
+    let screen = ctx.screen_rect();
+    let y = if anchor.bottom() + 4.0 + menu_h > screen.bottom() - 8.0 {
+        (anchor.top() - menu_h - 4.0).max(screen.top() + 8.0)
+    } else {
+        anchor.bottom() + 4.0
+    };
+    egui::Area::new(id)
+        .order(egui::Order::Tooltip)
+        .fixed_pos(pos2(anchor.left(), y))
+        .show(ctx, |ui| {
+            egui::Frame::NONE
+                .fill(style.colors.surface_container_high)
+                .corner_radius(CornerRadius::same(16))
+                .stroke(Stroke::new(
+                    1.0_f32,
+                    if style.is_prototype {
+                        style.border_input
+                    } else {
+                        style.colors.outline_variant
+                    },
+                ))
+                .inner_margin(egui::Margin::symmetric(6, 6))
+                .show(ui, |ui| {
+                    let w = (anchor.width() - 12.0).max(110.0);
+                    ui.set_min_width(w);
+                    ui.set_max_width(w);
+                    for &(val, label) in options {
+                        let is_sel = val == selected;
+                        let (r, resp) = ui.allocate_exact_size(vec2(w, row_h), Sense::click());
+                        let bg = if is_sel {
+                            style.colors.secondary_container
+                        } else if resp.hovered() {
+                            style.colors.on_surface.linear_multiply(0.06)
+                        } else {
+                            Color32::TRANSPARENT
+                        };
+                        ui.painter().rect_filled(r, CornerRadius::same(12), bg);
+                        ui.painter().text(
+                            pos2(r.left() + 12.0, r.center().y),
+                            Align2::LEFT_CENTER,
+                            label,
+                            TypeScale::body_medium(),
+                            if is_sel {
+                                style.colors.on_secondary_container
+                            } else {
+                                style.colors.on_surface
+                            },
+                        );
+                        if resp.clicked() {
+                            picked = Some(val.to_string());
+                        }
+                    }
+                });
+        });
+    picked
 }

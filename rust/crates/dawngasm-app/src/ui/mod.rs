@@ -210,12 +210,22 @@ impl DawngasmApp {
             match ev {
                 BgEvent::FeedLoaded(Ok(page)) => {
                     self.state.is_loading = false;
-                    self.state.tracks = page.tracks;
+                    self.state.is_loading_more = false;
+                    if page.page > 0 {
+                        for t in page.tracks {
+                            if !self.state.tracks.iter().any(|existing| existing.id == t.id) {
+                                self.state.tracks.push(t);
+                            }
+                        }
+                    } else {
+                        self.state.tracks = page.tracks;
+                    }
                     self.state.has_more = page.has_more;
                     self.state.page = page.page;
                 }
                 BgEvent::FeedLoaded(Err(e)) => {
                     self.state.is_loading = false;
+                    self.state.is_loading_more = false;
                     self.state.error = Some(e.clone());
                     self.show_toast(ctx, format!("Feed error: {e}"), true);
                 }
@@ -878,6 +888,14 @@ impl eframe::App for DawngasmApp {
                                             self.state.downloads.clear();
                                             self.persist_prefs();
                                         }
+                                        if act.clear_hotaudio {
+                                            self.state.hotaudio_connected = false;
+                                            self.show_toast(ctx, "Cleared Hotaudio clearance", false);
+                                        }
+                                        if act.clear_audiochan {
+                                            self.state.audiochan_connected = false;
+                                            self.show_toast(ctx, "Cleared Audiochan clearance", false);
+                                        }
                                         if act.refresh_feed {
                                             let req = self.state.search_request();
                                             self.spawn_search(req, 0);
@@ -906,6 +924,16 @@ impl eframe::App for DawngasmApp {
                 }
 
                 let avail = ui.max_rect();
+                // Soft bottom veil behind floating MiniPlayer so scrolled rows don't peek beneath it.
+                if self.state.player.current_track.is_some() {
+                    let veil_h = 26.0;
+                    let veil_rect = Rect::from_min_max(
+                        pos2(avail.left(), avail.bottom() - veil_h),
+                        avail.max,
+                    );
+                    ui.painter().rect_filled(veil_rect, 0.0, style.colors.background);
+                }
+
                 let is_saved = self
                     .state
                     .player
@@ -963,38 +991,43 @@ impl eframe::App for DawngasmApp {
                 }
             });
 
-        if self.search_open {
-            match search_ui::search_sheet(ctx, &style, &mut self.search_draft, is_desktop, screen) {
-                search_ui::SearchSheetEvent::None => {}
-                search_ui::SearchSheetEvent::Close => self.search_open = false,
-                search_ui::SearchSheetEvent::ClearAll => {
-                    self.search_draft = SearchDraft::default();
-                    self.search_draft.sort = SearchSyntax::DEFAULT_SORT.to_string();
-                    self.search_draft.window = SearchSyntax::DEFAULT_WINDOW.to_string();
-                }
-                search_ui::SearchSheetEvent::Apply => {
-                    let parsed = SearchSyntax::parse(&self.search_draft.text);
-                    self.state.query = parsed.text;
-                    self.state.sort = parsed
-                        .sort
-                        .unwrap_or_else(|| self.search_draft.sort.clone());
-                    self.state.window = parsed
-                        .window
-                        .unwrap_or_else(|| self.search_draft.window.clone());
-                    self.state.include_tags =
-                        SearchSyntax::parse_tag_list(&self.search_draft.include_tags);
-                    self.state.exclude_tags =
-                        SearchSyntax::parse_tag_list(&self.search_draft.exclude_tags);
-                    self.state.authors =
-                        SearchSyntax::parse_author_list(&self.search_draft.authors);
-                    self.state.hosts = parsed.hosts;
-                    self.state.exclude_hosts = parsed.exclude_hosts;
-                    self.state.similar_source_track = None;
-                    self.state.can_go_back = false;
-                    self.search_open = false;
-                    let req = self.state.search_request();
-                    self.spawn_search(req, 0);
-                }
+        match search_ui::search_sheet(
+            ctx,
+            &style,
+            &mut self.search_draft,
+            is_desktop,
+            screen,
+            self.search_open,
+        ) {
+            search_ui::SearchSheetEvent::None => {}
+            search_ui::SearchSheetEvent::Close => self.search_open = false,
+            search_ui::SearchSheetEvent::ClearAll => {
+                self.search_draft = SearchDraft::default();
+                self.search_draft.sort = SearchSyntax::DEFAULT_SORT.to_string();
+                self.search_draft.window = SearchSyntax::DEFAULT_WINDOW.to_string();
+            }
+            search_ui::SearchSheetEvent::Apply => {
+                let parsed = SearchSyntax::parse(&self.search_draft.text);
+                self.state.query = parsed.text;
+                self.state.sort = parsed
+                    .sort
+                    .unwrap_or_else(|| self.search_draft.sort.clone());
+                self.state.window = parsed
+                    .window
+                    .unwrap_or_else(|| self.search_draft.window.clone());
+                self.state.include_tags =
+                    SearchSyntax::parse_tag_list(&self.search_draft.include_tags);
+                self.state.exclude_tags =
+                    SearchSyntax::parse_tag_list(&self.search_draft.exclude_tags);
+                self.state.authors =
+                    SearchSyntax::parse_author_list(&self.search_draft.authors);
+                self.state.hosts = parsed.hosts;
+                self.state.exclude_hosts = parsed.exclude_hosts;
+                self.state.similar_source_track = None;
+                self.state.can_go_back = false;
+                self.search_open = false;
+                let req = self.state.search_request();
+                self.spawn_search(req, 0);
             }
         }
 

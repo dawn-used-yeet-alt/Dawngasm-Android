@@ -15,6 +15,8 @@ pub struct SettingsAction {
     pub add_blocked_tag: Option<String>,
     pub remove_blocked_tag: Option<String>,
     pub clear_downloads: bool,
+    pub clear_hotaudio: bool,
+    pub clear_audiochan: bool,
     pub refresh_feed: bool,
     pub open_backup: bool,
     pub open_sync: bool,
@@ -30,6 +32,8 @@ impl Default for SettingsAction {
             add_blocked_tag: None,
             remove_blocked_tag: None,
             clear_downloads: false,
+            clear_hotaudio: false,
+            clear_audiochan: false,
             refresh_feed: false,
             open_backup: false,
             open_sync: false,
@@ -81,7 +85,7 @@ pub fn settings_screen(
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
-                draw_host_clearances(ui, style, state);
+                draw_host_clearances(ui, style, state, &mut action);
             });
         });
 
@@ -111,7 +115,7 @@ pub fn settings_screen(
         ui.add_space(gap);
         draw_downloads(ui, style, state, &mut action);
         ui.add_space(gap);
-        draw_host_clearances(ui, style, state);
+        draw_host_clearances(ui, style, state, &mut action);
         ui.add_space(gap);
         draw_cross_device_sync(ui, style, &mut action);
         ui.add_space(gap);
@@ -137,6 +141,7 @@ fn draw_appearance_and_playback(
         let opt_w = ((total_w - card_gap) * 0.5).max(110.0);
 
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             for (i, option) in [AppTheme::Pink, AppTheme::Saikou].into_iter().enumerate() {
                 if i > 0 {
                     ui.add_space(card_gap);
@@ -162,6 +167,7 @@ fn draw_appearance_and_playback(
         if switch_row(
             ui,
             style,
+            "media_session",
             "Media session service",
             media_desc,
             state.media_session_service_enabled,
@@ -179,6 +185,7 @@ fn draw_appearance_and_playback(
             if switch_row(
                 ui,
                 style,
+                "inverse_scroll",
                 "Invert scroll direction",
                 inv_desc,
                 state.inverse_desktop_scroll,
@@ -227,10 +234,12 @@ fn draw_blocked_tags(
 
         let avail = ui.available_width();
         let add_w = 72.0;
-        let input_w = (avail - add_w - 8.0).max(100.0);
+        let btn_gap = 8.0;
+        let input_w = (avail - add_w - btn_gap).max(100.0);
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             let resp = pill_text_input(ui, style, blocked_tag_input, "Type a tag, e.g. incest", input_w);
-            ui.add_space(8.0);
+            ui.add_space(btn_gap);
             let add_clicked = primary_pill_button(ui, style, "Add", add_w);
             if add_clicked || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 let t = blocked_tag_input.trim().to_string();
@@ -282,32 +291,95 @@ fn draw_downloads(
         );
 
         ui.add_space(10.0);
-        ui.horizontal_wrapped(|ui| {
-            let _ = primary_pill_button(ui, style, "Choose folder", 136.0);
-            ui.add_space(8.0);
-            if outlined_pill_button(ui, style, Some(Icon::Delete), "Remove downloaded entries") {
-                action.clear_downloads = true;
-            }
-        });
+        let _ = primary_pill_button(ui, style, "Choose folder", 142.0);
+        ui.add_space(8.0);
+        if outlined_pill_button(ui, style, Some(Icon::Delete), "Remove downloaded entries") {
+            action.clear_downloads = true;
+        }
     });
 }
 
-fn draw_host_clearances(ui: &mut Ui, style: &VisualStyle, state: &AppUiState) {
+fn draw_host_clearances(
+    ui: &mut Ui,
+    style: &VisualStyle,
+    state: &AppUiState,
+    action: &mut SettingsAction,
+) {
     settings_card(ui, style, Icon::Lock, "Host clearances", |ui| {
-        let hot = if state.hotaudio_connected {
-            "Connected"
-        } else {
-            "Not connected"
-        };
-        let aud = if state.audiochan_connected {
-            "Connected"
-        } else {
-            "Not connected"
-        };
-        kv_row(ui, style, "Hotaudio", hot, state.hotaudio_connected);
+        if clearance_row(ui, style, "Hotaudio", state.hotaudio_connected) {
+            action.clear_hotaudio = true;
+        }
         section_hairline(ui, style);
-        kv_row(ui, style, "Audiochan", aud, state.audiochan_connected);
+        if clearance_row(ui, style, "Audiochan", state.audiochan_connected) {
+            action.clear_audiochan = true;
+        }
     });
+}
+
+fn clearance_row(ui: &mut Ui, style: &VisualStyle, host: &str, connected: bool) -> bool {
+    let mut cleared = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let status = if connected {
+            "Connected"
+        } else {
+            "Not connected"
+        };
+        let btn_w = if connected { 74.0 } else { 0.0 };
+        let text_w = (ui.available_width() - btn_w - if connected { 8.0 } else { 0.0 }).max(80.0);
+        ui.allocate_ui_with_layout(
+            vec2(text_w, 34.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.label(
+                    egui::RichText::new(host)
+                        .font(TypeScale::body_medium())
+                        .color(style.colors.on_surface),
+                );
+                ui.add_space(8.0);
+                ui.label(
+                    egui::RichText::new(status)
+                        .font(TypeScale::label_medium())
+                        .color(if connected {
+                            style.colors.primary
+                        } else {
+                            style.colors.on_surface_variant
+                        }),
+                );
+            },
+        );
+        if connected {
+            ui.add_space(8.0);
+            if mini_outlined_button(ui, style, "Clear", btn_w) {
+                cleared = true;
+            }
+        }
+    });
+    cleared
+}
+
+fn mini_outlined_button(ui: &mut Ui, style: &VisualStyle, label: &str, width: f32) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
+    let bg = if resp.hovered() {
+        style.colors.on_surface.linear_multiply(0.06)
+    } else {
+        Color32::TRANSPARENT
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(16), bg);
+    ui.painter().rect_stroke(
+        rect,
+        CornerRadius::same(16),
+        Stroke::new(1.0_f32, style.colors.outline),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        TypeScale::label_medium(),
+        style.colors.on_surface,
+    );
+    resp.clicked()
 }
 
 fn draw_cross_device_sync(ui: &mut Ui, style: &VisualStyle, action: &mut SettingsAction) {
@@ -413,6 +485,26 @@ fn theme_option_card(
 ) -> bool {
     let h = 62.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
+    // Press-scale spring for expressive M3 feel (stops repainting when settled).
+    let dt = ui.input(|i| i.stable_dt);
+    let scale_id = egui::Id::new(("theme_opt_scale", option as u8));
+    let mut scale_anim = ui
+        .ctx()
+        .data_mut(|d| d.get_temp::<crate::anim::SpringValue>(scale_id))
+        .unwrap_or_else(|| crate::anim::SpringValue::new(1.0));
+    let target_scale = if resp.is_pointer_button_down_on() {
+        0.965
+    } else {
+        1.0
+    };
+    if scale_anim.value != target_scale || scale_anim.velocity != 0.0 {
+        if scale_anim.animate_to(target_scale, crate::anim::SpringSpec::CARD_PRESS, dt) {
+            ui.ctx().request_repaint();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(scale_id, scale_anim));
+    }
+    let rect = egui::Rect::from_center_size(rect.center(), rect.size() * scale_anim.value);
+
     let bg = if selected {
         style.colors.surface_container_high
     } else {
@@ -435,10 +527,10 @@ fn theme_option_card(
         egui::StrokeKind::Inside,
     );
 
-    // ThemeSwatch (two-tone circle)
+    // ThemeSwatch (two-tone circle matching SettingsScreen.kt)
     let sw_center = pos2(rect.left() + 26.0, rect.center().y);
     let (sw_bg, sw_accent) = match option {
-        AppTheme::Pink => (hex(0x22191B), hex(0xFFB1C8)),
+        AppTheme::Pink => (hex(0xFFF0F3), hex(0xB01E5B)),
         AppTheme::Saikou => (hex(0x0E0C0C), hex(0xF58FBA)),
     };
     painter.circle_filled(sw_center, 13.0, sw_bg);
@@ -487,6 +579,7 @@ fn theme_option_card(
 fn switch_row(
     ui: &mut Ui,
     style: &VisualStyle,
+    id_key: &str,
     title: &str,
     subtitle: &str,
     checked: bool,
@@ -494,6 +587,23 @@ fn switch_row(
     let w = ui.available_width();
     let h = 44.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+
+    // Expressive spring slide + thumb morph (0 CPU when settled).
+    let dt = ui.input(|i| i.stable_dt);
+    let anim_id = egui::Id::new(("m3_switch", id_key));
+    let target = if checked { 1.0 } else { 0.0 };
+    let mut anim = ui
+        .ctx()
+        .data_mut(|d| d.get_temp::<crate::anim::SpringValue>(anim_id))
+        .unwrap_or_else(|| crate::anim::SpringValue::new(target));
+    if anim.value != target || anim.velocity != 0.0 {
+        if anim.animate_to(target, crate::anim::SpringSpec::SNAPPY_BOUNCY, dt) {
+            ui.ctx().request_repaint();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(anim_id, anim));
+    }
+    let t = anim.value.clamp(0.0, 1.0);
+
     let painter = ui.painter();
     painter.text(
         pos2(rect.left(), rect.center().y - 8.5),
@@ -514,57 +624,31 @@ fn switch_row(
         pos2(rect.right() - 26.0, rect.center().y),
         vec2(48.0, 28.0),
     );
-    let track_bg = if checked {
-        style.colors.primary
-    } else {
-        style.colors.surface_container_highest
-    };
+    let track_bg = crate::anim::lerp_color(
+        style.colors.surface_container_highest,
+        style.colors.primary,
+        t,
+    );
     painter.rect_filled(track_rect, CornerRadius::same(14), track_bg);
-    if !checked {
+    if t < 0.99 {
+        let border_col = crate::anim::lerp_color(
+            style.colors.outline,
+            Color32::TRANSPARENT,
+            t,
+        );
         painter.rect_stroke(
             track_rect,
             CornerRadius::same(14),
-            Stroke::new(1.5_f32, style.colors.outline),
+            Stroke::new(1.5_f32, border_col),
             egui::StrokeKind::Inside,
         );
     }
-    let knob_x = if checked {
-        track_rect.right() - 14.0
-    } else {
-        track_rect.left() + 14.0
-    };
-    let knob_r = if checked { 10.0 } else { 7.5 };
-    let knob_col = if checked {
-        style.colors.on_primary
-    } else {
-        style.colors.outline
-    };
+    let knob_x = (track_rect.left() + 14.0) + (track_rect.width() - 28.0) * anim.value.clamp(-0.08, 1.08);
+    let knob_r = 7.5 + 3.0 * t + if resp.is_pointer_button_down_on() { 1.5 } else { 0.0 };
+    let knob_col = crate::anim::lerp_color(style.colors.outline, style.colors.on_primary, t);
     painter.circle_filled(pos2(knob_x, track_rect.center().y), knob_r, knob_col);
 
     resp.clicked()
-}
-
-fn kv_row(ui: &mut Ui, style: &VisualStyle, label: &str, value: &str, active: bool) {
-    let w = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
-    ui.painter().text(
-        pos2(rect.left(), rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        TypeScale::body_medium(),
-        style.colors.on_surface,
-    );
-    ui.painter().text(
-        pos2(rect.right(), rect.center().y),
-        Align2::RIGHT_CENTER,
-        value,
-        TypeScale::label_large(),
-        if active {
-            style.colors.primary
-        } else {
-            style.colors.on_surface_variant
-        },
-    );
 }
 
 fn section_hairline(ui: &mut Ui, style: &VisualStyle) {
