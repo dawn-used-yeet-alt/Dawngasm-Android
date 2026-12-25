@@ -47,6 +47,7 @@ pub fn settings_screen(
     style: &VisualStyle,
     state: &AppUiState,
     blocked_tag_input: &mut String,
+    tag_suggestions: &[dawngasm_core::TagSuggestion],
     is_desktop: bool,
     wide_layout: bool,
 ) -> SettingsAction {
@@ -68,7 +69,7 @@ pub fn settings_screen(
             ui.vertical(|ui| {
                 ui.set_min_width(col_w);
                 ui.set_max_width(col_w);
-                draw_blocked_tags(ui, style, state, blocked_tag_input, &mut action);
+                draw_blocked_tags(ui, style, state, blocked_tag_input, tag_suggestions, &mut action);
             });
         });
 
@@ -111,7 +112,7 @@ pub fn settings_screen(
     } else {
         draw_appearance_and_playback(ui, style, state, is_desktop, false, &mut action);
         ui.add_space(gap);
-        draw_blocked_tags(ui, style, state, blocked_tag_input, &mut action);
+        draw_blocked_tags(ui, style, state, blocked_tag_input, tag_suggestions, &mut action);
         ui.add_space(gap);
         draw_downloads(ui, style, state, &mut action);
         ui.add_space(gap);
@@ -201,6 +202,7 @@ fn draw_blocked_tags(
     style: &VisualStyle,
     state: &AppUiState,
     blocked_tag_input: &mut String,
+    tag_suggestions: &[dawngasm_core::TagSuggestion],
     action: &mut SettingsAction,
 ) {
     settings_card(ui, style, Icon::Tag, "Blocked tags", |ui| {
@@ -249,6 +251,32 @@ fn draw_blocked_tags(
                 }
             }
         });
+
+        if !tag_suggestions.is_empty() {
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                for s in tag_suggestions.iter().take(6) {
+                    let label = if s.count > 0 {
+                        format!("+ {} ({})", s.tag, dawngasm_core::compact_score(s.count))
+                    } else {
+                        format!("+ {}", s.tag)
+                    };
+                    let chip = egui::Button::new(
+                        egui::RichText::new(label)
+                            .font(TypeScale::label_medium())
+                            .color(style.colors.on_secondary_container),
+                    )
+                    .corner_radius(CornerRadius::same(14))
+                    .fill(style.colors.secondary_container)
+                    .stroke(Stroke::new(1.0_f32, style.colors.outline_variant))
+                    .min_size(vec2(0.0, 28.0));
+                    if ui.add(chip).clicked() {
+                        action.add_blocked_tag = Some(s.tag.clone());
+                        blocked_tag_input.clear();
+                    }
+                }
+            });
+        }
     });
 }
 
@@ -597,7 +625,7 @@ fn switch_row(
         .data_mut(|d| d.get_temp::<crate::anim::SpringValue>(anim_id))
         .unwrap_or_else(|| crate::anim::SpringValue::new(target));
     if anim.value != target || anim.velocity != 0.0 {
-        if anim.animate_to(target, crate::anim::SpringSpec::SNAPPY_BOUNCY, dt) {
+        if anim.animate_to(target, crate::anim::SpringSpec::new(0.65, 300.0), dt) {
             ui.ctx().request_repaint();
         }
         ui.ctx().data_mut(|d| d.insert_temp(anim_id, anim));
@@ -680,6 +708,7 @@ fn pill_text_input(
             ui.add(
                 egui::TextEdit::singleline(text)
                     .frame(false)
+                    .clip_text(true)
                     .font(TypeScale::body_medium())
                     .text_color(style.colors.on_surface)
                     .hint_text(
@@ -687,7 +716,7 @@ fn pill_text_input(
                             .font(TypeScale::body_medium())
                             .color(style.colors.on_surface_variant),
                     )
-                    .desired_width(f32::INFINITY),
+                    .desired_width((width - 28.0).max(60.0)),
             )
         })
         .inner

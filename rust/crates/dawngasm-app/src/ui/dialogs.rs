@@ -3,7 +3,7 @@
 
 use crate::theme::{Dimens, TypeScale, VisualStyle};
 use dawngasm_core::{SyncBackendType, UiMessage, UpdateInfo};
-use egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Stroke};
+use egui::{pos2, vec2, CornerRadius, Id, Rect, Sense, Stroke};
 
 #[derive(Default)]
 pub struct BackupDialogState {

@@ -31,6 +31,7 @@ enum BgEvent {
     DownloadFinished(String, Result<PathBuf, String>),
     UpdateChecked(Result<Option<UpdateInfo>, String>),
     SyncFinished(Result<DawngasmBackup, String>),
+    TagSuggestionsLoaded(String, Vec<dawngasm_core::TagSuggestion>),
 }
 
 /// Complete cross-platform Dawngasm application shell in Rust.
@@ -60,6 +61,9 @@ pub struct DawngasmApp {
     prev_tab: NavigationTab,
     tab_dir: f32,
     tab_anim: crate::anim::SpringValue,
+    tag_suggestions: Vec<dawngasm_core::TagSuggestion>,
+    last_tag_prefix: String,
+    tag_query_due: Option<f64>,
 }
 
 impl DawngasmApp {
@@ -123,6 +127,9 @@ impl DawngasmApp {
             prev_tab: NavigationTab::Home,
             tab_dir: 1.0,
             tab_anim: crate::anim::SpringValue::new(1.0),
+            tag_suggestions: Vec::new(),
+            last_tag_prefix: String::new(),
+            tag_query_due: None,
         };
         let req = app.state.search_request();
         app.spawn_search(req, 0);
@@ -311,6 +318,20 @@ impl DawngasmApp {
                 BgEvent::SyncFinished(Err(e)) => {
                     self.sync_dialog.status = Some(e);
                     self.sync_dialog.is_error = true;
+                }
+                BgEvent::TagSuggestionsLoaded(prefix, items) => {
+                    if prefix == self.blocked_tag_input.trim().to_ascii_lowercase() {
+                        let blocked: std::collections::HashSet<String> = self
+                            .state
+                            .blocked_tags
+                            .iter()
+                            .map(|t| t.to_ascii_lowercase())
+                            .collect();
+                        self.tag_suggestions = items
+                            .into_iter()
+                            .filter(|s| !blocked.contains(&s.tag.to_ascii_lowercase()))
+                            .collect();
+                    }
                 }
             }
         }
@@ -940,14 +961,53 @@ impl eframe::App for DawngasmApp {
                                             );
                                             ui.add_space(8.0);
                                         }
+                                        let prefix = self
+                                            .blocked_tag_input
+                                            .trim()
+                                            .to_ascii_lowercase();
+                                        let now_t = ctx.input(|i| i.time);
+                                        if prefix != self.last_tag_prefix {
+                                            self.last_tag_prefix = prefix.clone();
+                                            if prefix.is_empty() {
+                                                self.tag_suggestions.clear();
+                                                self.tag_query_due = None;
+                                            } else {
+                                                self.tag_query_due = Some(now_t + 0.22);
+                                            }
+                                        }
+                                        if let Some(due) = self.tag_query_due {
+                                            if now_t >= due {
+                                                self.tag_query_due = None;
+                                                let api = Arc::clone(&self.api);
+                                                let tx = self.tx.clone();
+                                                let p = prefix.clone();
+                                                thread::spawn(move || {
+                                                    if let Ok(items) = api.tag_suggestions(&p) {
+                                                        let _ = tx.send(
+                                                            BgEvent::TagSuggestionsLoaded(p, items),
+                                                        );
+                                                    }
+                                                });
+                                            } else {
+                                                ctx.request_repaint_after(
+                                                    std::time::Duration::from_millis(60),
+                                                );
+                                            }
+                                        }
                                         let act = settings::settings_screen(
                                             ui,
                                             &style,
                                             &self.state,
                                             &mut self.blocked_tag_input,
+                                            &self.tag_suggestions,
                                             is_desktop,
                                             is_desktop,
                                         );
+                                        if act.add_blocked_tag.is_some() {
+                                            self.tag_suggestions.clear();
+                                            self.last_tag_prefix.clear();
+                                            self.tag_query_due = None;
+                                        }
                                         if let Some(theme) = act.set_theme {
                                             self.state.theme = theme;
                                             self.persist_prefs();
