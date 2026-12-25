@@ -533,15 +533,21 @@ impl DawngasmApp {
     }
 
     fn draw_mobile_nav_bar(&mut self, ui: &mut Ui, style: &VisualStyle) {
+        let bottom_inset = if cfg!(target_os = "android") {
+            22.0
+        } else {
+            0.0
+        };
         if style.is_prototype {
             let (sep, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
             ui.painter().rect_filled(sep, 0.0, style.border_subtle);
         }
-        let bar_h = 72.0;
-        let (bar_rect, _) =
-            ui.allocate_exact_size(vec2(ui.available_width(), bar_h), Sense::hover());
+        let bar_h = 74.0;
+        let (total_rect, _) =
+            ui.allocate_exact_size(vec2(ui.available_width(), bar_h + bottom_inset), Sense::hover());
         ui.painter()
-            .rect_filled(bar_rect, 0.0, style.colors.surface_container);
+            .rect_filled(total_rect, 0.0, style.colors.surface_container);
+        let bar_rect = Rect::from_min_size(total_rect.min, vec2(total_rect.width(), bar_h));
 
         let items = [
             (NavigationTab::Home, "Home", Icon::HomeFilled, Icon::Home),
@@ -721,6 +727,11 @@ impl eframe::App for DawngasmApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(style.colors.background))
             .show(ctx, |ui| {
+                let top_inset = if cfg!(target_os = "android") && !is_desktop {
+                    44.0
+                } else {
+                    0.0
+                };
                 let pad_x = if is_desktop {
                     Dimens::DESKTOP_HORIZONTAL_PADDING
                 } else {
@@ -729,19 +740,25 @@ impl eframe::App for DawngasmApp {
                 let max_w = if is_desktop {
                     Dimens::DESKTOP_MAX_CONTENT_WIDTH
                 } else {
-                    ui.available_width()
+                    screen.width()
                 };
-                let content_w = (ui.available_width() - pad_x * 2.0).min(max_w).max(260.0);
-                let left_margin = (ui.available_width() - content_w) * 0.5;
+                let content_w = (screen.width() - pad_x * 2.0).min(max_w).max(240.0);
+                let left_margin = ((screen.width() - content_w) * 0.5).max(0.0);
+
+                if top_inset > 0.0 {
+                    ui.add_space(top_inset);
+                }
 
                 let scroll_out = egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.add_space(if is_desktop { 8.0 } else { 12.0 });
+                        ui.set_max_width(screen.width());
+                        ui.add_space(if is_desktop { 8.0 } else { 8.0 });
                         ui.horizontal(|ui| {
                             ui.add_space(left_margin);
                             ui.vertical(|ui| {
-                                ui.set_width(content_w);
+                                ui.set_min_width(content_w);
+                                ui.set_max_width(content_w);
                                 match self.selected_tab {
                                     NavigationTab::Home => {
                                         if !is_desktop {
@@ -800,6 +817,14 @@ impl eframe::App for DawngasmApp {
                                         self.draw_track_list(ui, &style, tracks, false);
                                     }
                                     NavigationTab::Settings => {
+                                        if !is_desktop {
+                                            ui.label(
+                                                egui::RichText::new("Settings")
+                                                    .font(TypeScale::headline_medium())
+                                                    .color(style.colors.on_surface),
+                                            );
+                                            ui.add_space(8.0);
+                                        }
                                         let act = settings::settings_screen(
                                             ui,
                                             &style,

@@ -107,23 +107,28 @@ pub fn draw_icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: 
             painter.line_segment([p(18.0, 6.0), p(6.0, 18.0)], stroke);
         }
         Icon::Heart | Icon::HeartFilled => {
-            let mut pts = Vec::with_capacity(28);
-            for i in 0..28 {
-                let t = (i as f32 / 28.0) * 2.0 * PI;
-                let x = 16.0 * t.sin().powi(3);
-                let y = -(13.0 * t.cos() - 5.0 * (2.0 * t).cos() - 2.0 * (3.0 * t).cos() - (4.0 * t).cos());
-                pts.push(pos2(center.x + x * 0.48 * s, center.y + y * 0.48 * s - 0.3 * s));
-            }
             if icon == Icon::HeartFilled {
-                painter.add(egui::Shape::convex_polygon(pts.clone(), color, Stroke::NONE));
-                // Clean fill across concave lobes using triangles from center
-                let c = p(12.0, 13.0);
-                for i in 0..pts.len() {
-                    let next = pts[(i + 1) % pts.len()];
-                    painter.add(egui::Shape::convex_polygon(vec![c, pts[i], next], color, Stroke::NONE));
-                }
+                // Seamless Material Design filled heart: two overlapping top lobes + lower body polygon.
+                let r = 4.35 * s;
+                let left_lobe = p(8.15, 9.2);
+                let right_lobe = p(15.85, 9.2);
+                painter.circle_filled(left_lobe, r, color);
+                painter.circle_filled(right_lobe, r, color);
+                let poly = vec![
+                    p(4.45, 11.45),
+                    p(12.0, 19.6),
+                    p(19.55, 11.45),
+                    p(12.0, 7.6),
+                ];
+                painter.add(egui::Shape::convex_polygon(poly, color, Stroke::NONE));
             } else {
-                pts.push(pts[0]);
+                let mut pts = Vec::with_capacity(32);
+                for i in 0..=32 {
+                    let t = (i as f32 / 32.0) * 2.0 * PI;
+                    let x = 16.0 * t.sin().powi(3);
+                    let y = -(13.0 * t.cos() - 5.0 * (2.0 * t).cos() - 2.0 * (3.0 * t).cos() - (4.0 * t).cos());
+                    pts.push(pos2(center.x + x * 0.47 * s, center.y + y * 0.47 * s - 0.3 * s));
+                }
                 painter.add(egui::Shape::line(pts, stroke));
             }
         }

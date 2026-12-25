@@ -77,14 +77,17 @@ pub fn mini_player(
     let corner_r = (Dimens::MINI_PLAYER_HEIGHT * 0.5)
         + (Dimens::CARD_CORNER_RADIUS_LARGE - Dimens::MINI_PLAYER_HEIGHT * 0.5) * t_exp;
 
+    let screen = ui.ctx().screen_rect();
     let slide_offset = (1.0 - vis.value.clamp(0.0, 1.0)) * (height + 24.0) + drag_y.value.max(0.0);
+    let left_x = screen.left().max(container_rect.left()) + Dimens::MINI_PLAYER_HORIZONTAL_MARGIN;
+    let right_x = screen.right().min(container_rect.right()) - Dimens::MINI_PLAYER_HORIZONTAL_MARGIN;
     let card_rect = Rect::from_min_max(
         pos2(
-            container_rect.left() + Dimens::MINI_PLAYER_HORIZONTAL_MARGIN,
+            left_x,
             container_rect.bottom() - Dimens::MINI_PLAYER_BOTTOM_MARGIN - height + slide_offset,
         ),
         pos2(
-            container_rect.right() - Dimens::MINI_PLAYER_HORIZONTAL_MARGIN,
+            right_x.max(left_x + 220.0),
             container_rect.bottom() - Dimens::MINI_PLAYER_BOTTOM_MARGIN + slide_offset,
         ),
     );
