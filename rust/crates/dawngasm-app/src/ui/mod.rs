@@ -56,6 +56,7 @@ pub struct DawngasmApp {
     home_scrolled: bool,
     library_scrolled: bool,
     dark_mode: bool,
+    last_visuals_key: Option<(dawngasm_core::AppTheme, bool)>,
 }
 
 impl DawngasmApp {
@@ -105,6 +106,7 @@ impl DawngasmApp {
             home_scrolled: false,
             library_scrolled: false,
             dark_mode,
+            last_visuals_key: None,
         }
     }
 
@@ -639,7 +641,17 @@ impl DawngasmApp {
         }
 
         let count = filtered.len();
+        let clip_rect = ui.clip_rect().expand2(vec2(0.0, 120.0));
+        let est_h = 84.0;
+        let row_w = ui.available_width().max(260.0);
         for (i, track) in filtered.iter().enumerate() {
+            let next_top = ui.cursor().top();
+            let est_rect = Rect::from_min_size(pos2(ui.cursor().left(), next_top), vec2(row_w, est_h));
+            if !clip_rect.intersects(est_rect) {
+                ui.allocate_space(vec2(row_w, est_h));
+                ui.add_space(Dimens::CARD_CONNECTED_GAP);
+                continue;
+            }
             let pos = CardGroupPosition::for_index(i, count);
             let is_playing = self
                 .state
@@ -700,14 +712,18 @@ impl eframe::App for DawngasmApp {
         let screen = ctx.screen_rect();
         let is_desktop = screen.width() >= 840.0;
 
-        let mut visuals = if style.is_prototype || self.dark_mode {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        };
-        visuals.panel_fill = style.colors.background;
-        visuals.window_fill = style.colors.surface_container_high;
-        ctx.set_visuals(visuals);
+        let visuals_key = (self.state.theme, self.dark_mode);
+        if self.last_visuals_key != Some(visuals_key) {
+            let mut visuals = if style.is_prototype || self.dark_mode {
+                egui::Visuals::dark()
+            } else {
+                egui::Visuals::light()
+            };
+            visuals.panel_fill = style.colors.background;
+            visuals.window_fill = style.colors.surface_container_high;
+            ctx.set_visuals(visuals);
+            self.last_visuals_key = Some(visuals_key);
+        }
 
         if is_desktop {
             egui::TopBottomPanel::top("desktop_top_bar")
@@ -815,7 +831,7 @@ impl eframe::App for DawngasmApp {
                                                 self.state.downloads.clone()
                                             }
                                         };
-                                        self.draw_track_list(ui, &style, tracks, false, false);
+                                        self.draw_track_list(ui, &style, tracks, false, is_desktop);
                                     }
                                     NavigationTab::Settings => {
                                         if !is_desktop {
@@ -831,6 +847,8 @@ impl eframe::App for DawngasmApp {
                                             &style,
                                             &self.state,
                                             &mut self.blocked_tag_input,
+                                            is_desktop,
+                                            is_desktop,
                                         );
                                         if let Some(theme) = act.set_theme {
                                             self.state.theme = theme;

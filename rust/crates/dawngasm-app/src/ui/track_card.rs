@@ -64,24 +64,31 @@ pub fn track_card(
 
     let mut scale_anim: SpringValue = ui
         .ctx()
-        .data_mut(|d| *d.get_temp_mut_or(scale_id, SpringValue::new(1.0)));
+        .data_mut(|d| d.get_temp(scale_id))
+        .unwrap_or_else(|| SpringValue::new(1.0));
     let target_scale = if card_resp.is_pointer_button_down_on() {
         0.985
     } else {
         1.0
     };
-    if scale_anim.animate_to(target_scale, SpringSpec::CARD_PRESS, dt) {
-        ui.ctx().request_repaint();
+    if scale_anim.value != target_scale || scale_anim.velocity != 0.0 {
+        if scale_anim.animate_to(target_scale, SpringSpec::CARD_PRESS, dt) {
+            ui.ctx().request_repaint();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(scale_id, scale_anim));
     }
-    ui.ctx().data_mut(|d| d.insert_temp(scale_id, scale_anim));
 
+    let heart_target = if is_saved { 1.12 } else { 1.0 };
     let mut heart_anim: SpringValue = ui
         .ctx()
-        .data_mut(|d| *d.get_temp_mut_or(heart_id, SpringValue::new(if is_saved { 1.12 } else { 1.0 })));
-    if heart_anim.animate_to(if is_saved { 1.12 } else { 1.0 }, SpringSpec::HEART_BOUNCE, dt) {
-        ui.ctx().request_repaint();
+        .data_mut(|d| d.get_temp(heart_id))
+        .unwrap_or_else(|| SpringValue::new(heart_target));
+    if heart_anim.value != heart_target || heart_anim.velocity != 0.0 {
+        if heart_anim.animate_to(heart_target, SpringSpec::HEART_BOUNCE, dt) {
+            ui.ctx().request_repaint();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(heart_id, heart_anim));
     }
-    ui.ctx().data_mut(|d| d.insert_temp(heart_id, heart_anim));
 
     // Apply spring scale around card center.
     let draw_rect = Rect::from_center_size(rect.center(), rect.size() * scale_anim.value);
