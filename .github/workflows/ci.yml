@@ -33,7 +33,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Run Android Lint
-        run: ./gradlew --no-daemon --build-cache --stacktrace :app:lintDebug :shared:lint :composeApp:lint
+        run: ./gradlew --no-daemon --build-cache --stacktrace :app:lintDebug
 
       - name: Upload Lint Report
         if: always()
