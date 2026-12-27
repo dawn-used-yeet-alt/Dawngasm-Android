@@ -199,10 +199,10 @@ class AppPreferences(private val settings: Settings) {
         settings.putBoolean(KEY_WINDOW_MAXIMIZED, maximized)
     }
 
-    fun playerVolume(): Float = settings.getFloat(KEY_PLAYER_VOLUME, 1f).coerceIn(0f, 1f)
+    fun playerVolume(): Float = settings.getFloat(KEY_PLAYER_VOLUME, 1f).coerceIn(0f, dev.dawngasm.app.player.PlaybackState.MAX_VOLUME)
 
     fun savePlayerVolume(volume: Float) {
-        settings.putFloat(KEY_PLAYER_VOLUME, volume.coerceIn(0f, 1f))
+        settings.putFloat(KEY_PLAYER_VOLUME, volume.coerceIn(0f, dev.dawngasm.app.player.PlaybackState.MAX_VOLUME))
     }
 
     fun playerMuted(): Boolean = settings.getBoolean(KEY_PLAYER_MUTED, false)

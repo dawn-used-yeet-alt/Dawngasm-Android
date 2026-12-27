@@ -12,7 +12,11 @@ data class PlaybackState(
     val error: String? = null,
     val volume: Float = 1f,
     val isMuted: Boolean = false,
-)
+) {
+    companion object {
+        const val MAX_VOLUME = 2f
+    }
+}
 
 interface AudioPlayer {
     val state: StateFlow<PlaybackState>

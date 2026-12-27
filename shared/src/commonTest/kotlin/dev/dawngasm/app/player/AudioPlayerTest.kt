@@ -38,7 +38,7 @@ class FakeAudioPlayer : AudioPlayer {
     }
 
     override fun setVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
+        val clamped = volume.coerceIn(0f, PlaybackState.MAX_VOLUME)
         _state.update {
             it.copy(
                 volume = clamped,
@@ -89,8 +89,10 @@ class AudioPlayerTest {
         assertFalse(player.state.value.isMuted)
         player.setVolume(0.4f)
         assertEquals(0.4f, player.state.value.volume)
-        player.setVolume(2f)
-        assertEquals(1f, player.state.value.volume)
+        player.setVolume(1.5f)
+        assertEquals(1.5f, player.state.value.volume)
+        player.setVolume(3f)
+        assertEquals(PlaybackState.MAX_VOLUME, player.state.value.volume)
         player.toggleMute()
         assertTrue(player.state.value.isMuted)
         player.setVolume(0.6f)

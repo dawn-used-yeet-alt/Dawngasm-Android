@@ -647,8 +647,16 @@ private fun MiniPlayerVolumeControl(
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
 ) {
-    val effectiveVolume = if (isMuted) 0f else volume.coerceIn(0f, 1f)
+    var boostEnabled by remember { mutableStateOf(volume > 1f) }
+    LaunchedEffect(volume) {
+        if (volume > 1f) {
+            boostEnabled = true
+        }
+    }
+    val maxVolume = if (boostEnabled) 2f else 1f
+    val effectiveVolume = if (isMuted) 0f else volume.coerceIn(0f, maxVolume)
     val volumePercent = (effectiveVolume * 100f).roundToInt()
+    val isBoosted = !isMuted && effectiveVolume > 1f
     val volumeIcon = when {
         isMuted || effectiveVolume <= 0f -> Icons.Rounded.VolumeOff
         effectiveVolume < 0.5f -> Icons.Rounded.VolumeDown
@@ -656,10 +664,11 @@ private fun MiniPlayerVolumeControl(
     }
     val colorScheme = MaterialTheme.colorScheme
     val defaultSliderColors = SliderDefaults.colors()
-    val sliderColors = remember(defaultSliderColors, colorScheme.primary, colorScheme.surfaceVariant) {
+    val accentColor = if (isBoosted) colorScheme.tertiary else colorScheme.primary
+    val sliderColors = remember(defaultSliderColors, accentColor, colorScheme.surfaceVariant) {
         defaultSliderColors.copy(
-            thumbColor = colorScheme.primary,
-            activeTrackColor = colorScheme.primary,
+            thumbColor = accentColor,
+            activeTrackColor = accentColor,
             inactiveTrackColor = colorScheme.surfaceVariant,
         )
     }
@@ -684,10 +693,10 @@ private fun MiniPlayerVolumeControl(
             Icon(
                 imageVector = volumeIcon,
                 contentDescription = if (isMuted || effectiveVolume <= 0f) "Unmute ($volumePercent%)" else "Mute ($volumePercent%)",
-                tint = if (isMuted || effectiveVolume <= 0f) {
-                    colorScheme.onSurfaceVariant
-                } else {
-                    colorScheme.onSurface
+                tint = when {
+                    isMuted || effectiveVolume <= 0f -> colorScheme.onSurfaceVariant
+                    isBoosted -> colorScheme.tertiary
+                    else -> colorScheme.onSurface
                 },
                 modifier = Modifier.size(20.dp),
             )
@@ -695,11 +704,47 @@ private fun MiniPlayerVolumeControl(
         Slider(
             value = effectiveVolume,
             onValueChange = onVolumeChange,
-            valueRange = 0f..1f,
+            valueRange = 0f..maxVolume,
             colors = sliderColors,
             modifier = Modifier
                 .width(96.dp)
                 .testTag("mini_player_volume_slider"),
         )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    when {
+                        isBoosted -> colorScheme.tertiaryContainer
+                        boostEnabled -> colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        else -> Color.Transparent
+                    },
+                )
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (boostEnabled) "Disable volume boost" else "Enable 200% volume boost",
+                    onClick = {
+                        val nextBoost = !boostEnabled
+                        boostEnabled = nextBoost
+                        if (!nextBoost && volume > 1f) {
+                            onVolumeChange(1f)
+                        }
+                    },
+                )
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .testTag("mini_player_volume_boost"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "$volumePercent%",
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    isBoosted -> colorScheme.onTertiaryContainer
+                    boostEnabled -> colorScheme.onPrimaryContainer
+                    else -> colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
+        }
     }
 }

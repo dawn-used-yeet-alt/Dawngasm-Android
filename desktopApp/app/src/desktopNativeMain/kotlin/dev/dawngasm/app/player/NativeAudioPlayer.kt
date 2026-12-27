@@ -49,7 +49,7 @@ class NativeAudioPlayer(
     private val queue = PlaybackQueue()
     private val _state = MutableStateFlow(
         PlaybackState(
-            volume = initialVolume.coerceIn(0f, 1f),
+            volume = initialVolume.coerceIn(0f, PlaybackState.MAX_VOLUME),
             isMuted = initialMuted,
         ),
     )
@@ -485,7 +485,7 @@ class NativeAudioPlayer(
     }
 
     override fun setVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
+        val clamped = volume.coerceIn(0f, PlaybackState.MAX_VOLUME)
         val shouldUnmute = clamped > 0f && _state.value.isMuted
         _state.update {
             it.copy(

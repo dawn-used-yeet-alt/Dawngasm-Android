@@ -808,7 +808,7 @@ class AppPresenter(
     }
 
     override fun setVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
+        val clamped = volume.coerceIn(0f, dev.dawngasm.app.player.PlaybackState.MAX_VOLUME)
         val shouldUnmute = clamped > 0f && _uiState.value.player.isMuted
         player.setVolume(clamped)
         prefs.savePlayerVolume(clamped)
