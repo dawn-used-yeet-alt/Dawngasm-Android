@@ -295,6 +295,12 @@ fun DawngasmApp(
                 true
             }
 
+            Key.M -> {
+                if (!isDesktop || !playerVisible) return false
+                actions.toggleMute()
+                true
+            }
+
             else -> false
         }
     }
@@ -578,6 +584,9 @@ fun DawngasmApp(
                                 onNextTrack = actions::nextTrack,
                                 onDismiss = actions::dismissPlayer,
                                 onSeek = actions::seekTo,
+                                showVolumeControls = true,
+                                onVolumeChange = actions::setVolume,
+                                onToggleMute = actions::toggleMute,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }

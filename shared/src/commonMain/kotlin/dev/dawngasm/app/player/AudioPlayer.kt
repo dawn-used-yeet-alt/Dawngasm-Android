@@ -10,6 +10,8 @@ data class PlaybackState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val error: String? = null,
+    val volume: Float = 1f,
+    val isMuted: Boolean = false,
 )
 
 interface AudioPlayer {
@@ -19,6 +21,9 @@ interface AudioPlayer {
     fun pause()
     fun resume()
     fun seekTo(positionMs: Long)
+    fun setVolume(volume: Float) = Unit
+    fun setMuted(muted: Boolean) = Unit
+    fun toggleMute() = setMuted(!state.value.isMuted)
     fun nextTrack()
     fun previousTrack()
     fun stop()

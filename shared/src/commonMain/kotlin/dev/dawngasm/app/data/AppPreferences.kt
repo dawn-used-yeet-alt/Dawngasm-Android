@@ -199,6 +199,18 @@ class AppPreferences(private val settings: Settings) {
         settings.putBoolean(KEY_WINDOW_MAXIMIZED, maximized)
     }
 
+    fun playerVolume(): Float = settings.getFloat(KEY_PLAYER_VOLUME, 1f).coerceIn(0f, 1f)
+
+    fun savePlayerVolume(volume: Float) {
+        settings.putFloat(KEY_PLAYER_VOLUME, volume.coerceIn(0f, 1f))
+    }
+
+    fun playerMuted(): Boolean = settings.getBoolean(KEY_PLAYER_MUTED, false)
+
+    fun savePlayerMuted(muted: Boolean) {
+        settings.putBoolean(KEY_PLAYER_MUTED, muted)
+    }
+
     private fun readTags(key: String): List<String> {
         val raw = settings.getStringOrNull(key) ?: return emptyList()
         return raw.split('\u0001').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -232,5 +244,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_SYNC_HISTORY_DIRTY = "sync_history_dirty_v1"
         const val KEY_AUTO_UPDATE_CHECK = "auto_update_check_v1"
         const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version_v1"
+        const val KEY_PLAYER_VOLUME = "player_volume"
+        const val KEY_PLAYER_MUTED = "player_muted"
     }
 }

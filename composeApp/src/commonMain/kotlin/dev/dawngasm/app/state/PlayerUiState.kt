@@ -7,6 +7,8 @@ data class PlayerUiState(
     val isPlaying: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
+    val volume: Float = 1f,
+    val isMuted: Boolean = false,
 )
 
 enum class NavigationTab { Home, Library, Settings }

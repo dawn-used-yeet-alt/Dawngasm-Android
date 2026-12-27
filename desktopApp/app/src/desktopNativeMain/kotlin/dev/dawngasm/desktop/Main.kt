@@ -76,7 +76,12 @@ fun main(args: Array<String>) {
     val prefs = AppPreferences(settings)
     val resolver = AudioResolver(prefs)
     val fileSaver = NativeFileSaver()
-    val player = NativeAudioPlayer(resolver, initializeEagerly = false)
+    val player = NativeAudioPlayer(
+        resolver = resolver,
+        initializeEagerly = false,
+        initialVolume = prefs.playerVolume(),
+        initialMuted = prefs.playerMuted(),
+    )
     val presenter = AppPresenter(
         prefs = prefs,
         resolver = resolver,

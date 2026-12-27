@@ -37,6 +37,20 @@ class FakeAudioPlayer : AudioPlayer {
         _state.update { it.copy(positionMs = positionMs) }
     }
 
+    override fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        _state.update {
+            it.copy(
+                volume = clamped,
+                isMuted = if (clamped > 0f && it.isMuted) false else it.isMuted,
+            )
+        }
+    }
+
+    override fun setMuted(muted: Boolean) {
+        _state.update { it.copy(isMuted = muted) }
+    }
+
     override fun nextTrack() {}
     override fun previousTrack() {}
     override fun stop() {
@@ -70,5 +84,17 @@ class AudioPlayerTest {
 
         player.seekTo(5000L)
         assertEquals(5000L, player.state.value.positionMs)
+
+        assertEquals(1f, player.state.value.volume)
+        assertFalse(player.state.value.isMuted)
+        player.setVolume(0.4f)
+        assertEquals(0.4f, player.state.value.volume)
+        player.setVolume(2f)
+        assertEquals(1f, player.state.value.volume)
+        player.toggleMute()
+        assertTrue(player.state.value.isMuted)
+        player.setVolume(0.6f)
+        assertFalse(player.state.value.isMuted)
+        assertEquals(0.6f, player.state.value.volume)
     }
 }
