@@ -178,7 +178,9 @@ class AppPresenter(
                 if (nextTrack != curPlayer.currentTrack ||
                     pState.isPlaying != curPlayer.isPlaying ||
                     pState.isLoading != curPlayer.isLoading ||
-                    pState.error != curPlayer.error
+                    pState.error != curPlayer.error ||
+                    pState.volume != curPlayer.volume ||
+                    pState.isMuted != curPlayer.isMuted
                 ) {
                     _uiState.update { current ->
                         current.copy(
@@ -187,6 +189,8 @@ class AppPresenter(
                                 isPlaying = pState.isPlaying,
                                 isLoading = pState.isLoading,
                                 error = pState.error,
+                                volume = pState.volume,
+                                isMuted = pState.isMuted,
                             ),
                         )
                     }
@@ -216,6 +220,10 @@ class AppPresenter(
             saved = emptyList(),
             history = emptyList(),
             downloads = emptyList(),
+            player = PlayerUiState(
+                volume = prefs.playerVolume(),
+                isMuted = prefs.playerMuted(),
+            ),
             query = "",
             sort = prefs.sort(),
             window = prefs.window(),
@@ -785,11 +793,45 @@ class AppPresenter(
 
     override fun dismissPlayer() {
         player.stop()
-        _uiState.update { it.copy(player = PlayerUiState()) }
+        _uiState.update { current ->
+            current.copy(
+                player = PlayerUiState(
+                    volume = current.player.volume,
+                    isMuted = current.player.isMuted,
+                ),
+            )
+        }
     }
 
     override fun seekTo(positionMs: Long) {
         player.seekTo(positionMs)
+    }
+
+    override fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, dev.dawngasm.app.player.PlaybackState.MAX_VOLUME)
+        val shouldUnmute = clamped > 0f && _uiState.value.player.isMuted
+        player.setVolume(clamped)
+        prefs.savePlayerVolume(clamped)
+        if (shouldUnmute) {
+            prefs.savePlayerMuted(false)
+        }
+        _uiState.update { current ->
+            current.copy(
+                player = current.player.copy(
+                    volume = clamped,
+                    isMuted = if (shouldUnmute) false else current.player.isMuted,
+                ),
+            )
+        }
+    }
+
+    override fun toggleMute() {
+        val nextMuted = !_uiState.value.player.isMuted
+        player.setMuted(nextMuted)
+        prefs.savePlayerMuted(nextMuted)
+        _uiState.update { current ->
+            current.copy(player = current.player.copy(isMuted = nextMuted))
+        }
     }
 
     override fun nextTrack() {

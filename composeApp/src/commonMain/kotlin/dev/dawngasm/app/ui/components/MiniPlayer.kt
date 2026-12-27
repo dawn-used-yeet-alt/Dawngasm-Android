@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,9 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +100,9 @@ fun MiniPlayer(
     onNextTrack: () -> Unit,
     onDismiss: () -> Unit,
     onSeek: (Long) -> Unit = {},
+    showVolumeControls: Boolean = false,
+    onVolumeChange: (Float) -> Unit = {},
+    onToggleMute: () -> Unit = {},
     isExpanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -147,6 +154,9 @@ fun MiniPlayer(
                 onNextTrack = onNextTrack,
                 onDismiss = onDismiss,
                 onSeek = onSeek,
+                showVolumeControls = showVolumeControls,
+                onVolumeChange = onVolumeChange,
+                onToggleMute = onToggleMute,
             )
         }
     }
@@ -166,6 +176,9 @@ private fun MiniPlayerBody(
     onNextTrack: () -> Unit,
     onDismiss: () -> Unit,
     onSeek: (Long) -> Unit,
+    showVolumeControls: Boolean,
+    onVolumeChange: (Float) -> Unit,
+    onToggleMute: () -> Unit,
 ) {
     val style = LocalDawngasmVisualStyle.current
     val scope = rememberCoroutineScope()
@@ -302,6 +315,15 @@ private fun MiniPlayerBody(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.MiniPlayerActionsGap),
                 ) {
+                    if (showVolumeControls) {
+                        MiniPlayerVolumeControl(
+                            volume = player.volume,
+                            isMuted = player.isMuted,
+                            onVolumeChange = onVolumeChange,
+                            onToggleMute = onToggleMute,
+                        )
+                    }
+
                     val heartTint by animateColorAsState(
                         targetValue = if (isSaved) {
                             MaterialTheme.colorScheme.primary
@@ -614,6 +636,115 @@ private fun MiniPlayerExpandedControls(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerVolumeControl(
+    volume: Float,
+    isMuted: Boolean,
+    onVolumeChange: (Float) -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    var boostEnabled by remember { mutableStateOf(volume > 1f) }
+    LaunchedEffect(volume) {
+        if (volume > 1f) {
+            boostEnabled = true
+        }
+    }
+    val maxVolume = if (boostEnabled) 2f else 1f
+    val effectiveVolume = if (isMuted) 0f else volume.coerceIn(0f, maxVolume)
+    val volumePercent = (effectiveVolume * 100f).roundToInt()
+    val isBoosted = !isMuted && effectiveVolume > 1f
+    val volumeIcon = when {
+        isMuted || effectiveVolume <= 0f -> Icons.Rounded.VolumeOff
+        effectiveVolume < 0.5f -> Icons.Rounded.VolumeDown
+        else -> Icons.Rounded.VolumeUp
+    }
+    val colorScheme = MaterialTheme.colorScheme
+    val defaultSliderColors = SliderDefaults.colors()
+    val accentColor = if (isBoosted) colorScheme.tertiary else colorScheme.primary
+    val sliderColors = remember(defaultSliderColors, accentColor, colorScheme.surfaceVariant) {
+        defaultSliderColors.copy(
+            thumbColor = accentColor,
+            activeTrackColor = accentColor,
+            inactiveTrackColor = colorScheme.surfaceVariant,
+        )
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.padding(end = 6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (isMuted || effectiveVolume <= 0f) "Unmute" else "Mute",
+                    onClick = onToggleMute,
+                )
+                .testTag("mini_player_mute"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = volumeIcon,
+                contentDescription = if (isMuted || effectiveVolume <= 0f) "Unmute ($volumePercent%)" else "Mute ($volumePercent%)",
+                tint = when {
+                    isMuted || effectiveVolume <= 0f -> colorScheme.onSurfaceVariant
+                    isBoosted -> colorScheme.tertiary
+                    else -> colorScheme.onSurface
+                },
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Slider(
+            value = effectiveVolume,
+            onValueChange = onVolumeChange,
+            valueRange = 0f..maxVolume,
+            colors = sliderColors,
+            modifier = Modifier
+                .width(96.dp)
+                .testTag("mini_player_volume_slider"),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    when {
+                        isBoosted -> colorScheme.tertiaryContainer
+                        boostEnabled -> colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        else -> Color.Transparent
+                    },
+                )
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (boostEnabled) "Disable volume boost" else "Enable 200% volume boost",
+                    onClick = {
+                        val nextBoost = !boostEnabled
+                        boostEnabled = nextBoost
+                        if (!nextBoost && volume > 1f) {
+                            onVolumeChange(1f)
+                        }
+                    },
+                )
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .testTag("mini_player_volume_boost"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "$volumePercent%",
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    isBoosted -> colorScheme.onTertiaryContainer
+                    boostEnabled -> colorScheme.onPrimaryContainer
+                    else -> colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
         }
     }
 }

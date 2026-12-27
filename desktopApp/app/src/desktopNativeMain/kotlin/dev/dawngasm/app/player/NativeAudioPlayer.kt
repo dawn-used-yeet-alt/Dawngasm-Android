@@ -42,10 +42,17 @@ import kotlinx.coroutines.sync.withLock
 class NativeAudioPlayer(
     private val resolver: AudioUrlResolver,
     initializeEagerly: Boolean = true,
+    initialVolume: Float = 1f,
+    initialMuted: Boolean = false,
 ) : AudioPlayer {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val queue = PlaybackQueue()
-    private val _state = MutableStateFlow(PlaybackState())
+    private val _state = MutableStateFlow(
+        PlaybackState(
+            volume = initialVolume.coerceIn(0f, PlaybackState.MAX_VOLUME),
+            isMuted = initialMuted,
+        ),
+    )
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     private val initMutex = Mutex()
@@ -114,6 +121,9 @@ class NativeAudioPlayer(
             when (val res = KMPlayer.create(KMPlayerConfig(requireHls = false, audioOnly = true))) {
                 is KMResult.Success -> {
                     player = res.value
+                    val initialState = _state.value
+                    runCatching { res.value.setVolume((initialState.volume * 100.0)) }
+                    runCatching { res.value.setMuted(initialState.isMuted) }
                     val caps = res.value.capabilities
                     PlatformLog.i(
                         "NativeAudioPlayer",
@@ -472,6 +482,45 @@ class NativeAudioPlayer(
             PlatformLog.d("NativeAudioPlayer", "Deferring seek to ${targetMs}ms until media is ready")
         }
         // Otherwise initPlayer's Ready listener will dispatch pendingSeekMs once prerolled.
+    }
+
+    override fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, PlaybackState.MAX_VOLUME)
+        val shouldUnmute = clamped > 0f && _state.value.isMuted
+        _state.update {
+            it.copy(
+                volume = clamped,
+                isMuted = if (shouldUnmute) false else it.isMuted,
+            )
+        }
+        val p = player ?: return
+        scope.launch {
+            runCatching {
+                val res = p.setVolume(clamped * 100.0)
+                if (res is KMResult.Failure) {
+                    PlatformLog.w("NativeAudioPlayer", "setVolume($clamped) failed: ${res.error.message}")
+                }
+                if (shouldUnmute) {
+                    val muteRes = p.setMuted(false)
+                    if (muteRes is KMResult.Failure) {
+                        PlatformLog.w("NativeAudioPlayer", "setMuted(false) failed: ${muteRes.error.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    override fun setMuted(muted: Boolean) {
+        _state.update { it.copy(isMuted = muted) }
+        val p = player ?: return
+        scope.launch {
+            runCatching {
+                val res = p.setMuted(muted)
+                if (res is KMResult.Failure) {
+                    PlatformLog.w("NativeAudioPlayer", "setMuted($muted) failed: ${res.error.message}")
+                }
+            }
+        }
     }
 
     override fun nextTrack() {

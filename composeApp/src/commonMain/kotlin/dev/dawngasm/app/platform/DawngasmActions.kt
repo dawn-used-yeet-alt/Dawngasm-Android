@@ -23,6 +23,8 @@ interface DawngasmActions {
     fun previousTrack()
     fun dismissPlayer()
     fun seekTo(positionMs: Long)
+    fun setVolume(volume: Float) = Unit
+    fun toggleMute() = Unit
     fun clearSearch()
     fun refresh()
     fun loadMore()
