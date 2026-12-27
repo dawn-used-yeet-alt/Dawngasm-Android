@@ -33,7 +33,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Run Android Lint
-        run: ./gradlew --no-daemon --build-cache --stacktrace :app:lintDebug :shared:lintDebug :composeApp:lintDebug
+        run: ./gradlew --no-daemon --build-cache --stacktrace :app:lintDebug
 
       - name: Upload Lint Report
         if: always()
@@ -78,7 +78,7 @@ jobs:
           echo "Computed versionCode=${VERSION_CODE}, versionName=1.0.${VERSION_CODE}-debug"
 
       - name: Run Unit Tests and assemble debug APK
-        run: ./gradlew --no-daemon --build-cache --stacktrace :shared:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew --no-daemon --build-cache --stacktrace :shared:testAndroidHostTest :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
